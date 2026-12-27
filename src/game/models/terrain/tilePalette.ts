@@ -1,7 +1,7 @@
 /**
  * 地形素材配色：草 / 花 / 苔 / 石 / 泥 / 雪按「角色」分色，四季各一套。
  *
- * 样张里的部件按角色取色：地面底色、草叶、花瓣各司其职；换季只换这份色板、
+ * 部件按角色取色：地面底色、草叶、花瓣各司其职；换季只换这份色板、
  * 雪盖只提 `snow` 强度，几何不重建（颜色烘在顶点色里）。
  * 顶点色按线性工作空间提交（sRGB 十六进制先走 `Color` 转一次）。
  */
@@ -35,7 +35,7 @@ export interface TerrainTileColors {
 
 const PETALS_SPRING = ['#fff9ed', '#ffd350', '#ff7392', '#a588f3'].map((hex) => new Color(hex))
 
-/** 四季的地形素材色板：春花、夏深、秋枯、冬冷；雪盖是「冬雪」档的事 */
+/** 四季的地形素材色板：春花、夏深、秋枯、冬冷 */
 export const TERRAIN_TILE_SEASON_COLORS: Record<SeasonKind, TerrainTileColors> = {
   spring: {
     blade: new Color('#418e48'),
@@ -99,7 +99,7 @@ export const TERRAIN_TILE_SEASON_COLORS: Record<SeasonKind, TerrainTileColors> =
   },
 }
 
-/** 当季色板：`snow` 是雪盖档（素材页的「冬雪」用），只提雪盖强度 */
+/** 当季色板：`snow` 是雪盖档，只提雪盖强度 */
 export function terrainTileColorsOf(season: SeasonKind, snow: boolean): TerrainTileColors {
   const palette = TERRAIN_TILE_SEASON_COLORS[season]
   return snow ? { ...palette, snow: 1 } : palette

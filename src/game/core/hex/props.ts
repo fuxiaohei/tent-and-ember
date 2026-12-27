@@ -58,49 +58,6 @@ export function tileStoneOf(props: MapProps, coord: TileCoord): number {
   return stone
 }
 
-/** 去掉某一格的石头：交回新的一份，树与别的格照旧；本来就没石头时交回同一个对象 */
-export function withoutRocks(props: MapProps, coord: TileCoord): MapProps {
-  const rocks = props.rocks.filter((rock) => !sameCoord(rock, coord))
-  if (rocks.length === props.rocks.length) return props
-  return { ...props, rocks }
-}
-
-/** 这一格的矿点：没有就是 `undefined` */
-export function tileDepositOf(
-  props: MapProps,
-  coord: TileCoord,
-): DepositPlacement | undefined {
-  return (props.deposits ?? []).find((deposit) => sameCoord(deposit, coord))
-}
-
-/** 去掉某一格的矿点：交回新的一份，别的照旧；本来就没矿点时交回同一个对象 */
-export function withoutDeposits(props: MapProps, coord: TileCoord): MapProps {
-  const deposits = (props.deposits ?? []).filter((deposit) => !sameCoord(deposit, coord))
-  if (deposits.length === (props.deposits?.length ?? 0)) return props
-  return { ...props, deposits }
-}
-
-/**
- * 换掉某一格的树：先摘掉这一格原有的，再把新的接在后面。
- * 幼林长成时用 —— 树位由同一个种子函数生成，换完只是尺寸与木头变了。
- */
-export function withTrees(
-  props: MapProps,
-  coord: TileCoord,
-  trees: readonly TreePlacement[],
-): MapProps {
-  const rest = props.trees.filter((tree) => !sameCoord(tree, coord))
-  if (trees.length === 0 && rest.length === props.trees.length) return props
-  return { ...props, trees: [...rest, ...trees] }
-}
-
-/** 去掉某一格的树：交回新的一份，石头与别的格照旧；本来就没树时交回同一个对象 */
-export function withoutTrees(props: MapProps, coord: TileCoord): MapProps {
-  const trees = props.trees.filter((tree) => !sameCoord(tree, coord))
-  if (trees.length === props.trees.length) return props
-  return { ...props, trees }
-}
-
 /** 这一格的资源合计：树出木头、石头出石头、矿点出黏土 / 铁矿石、水面格有鱼，没有就是 0 */
 export function tileResourcesOf(
   props: MapProps,

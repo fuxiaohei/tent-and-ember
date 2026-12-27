@@ -3,11 +3,9 @@
  * 水格（lake / deeplake）铺整格水面，相邻水格连成一片；土岸只长在贴岸的边、
  * 内缘起伏不走直线，三成的浅水格再加石头碎石与两丛水草；水面顶点带波光标记（`waterMix`），不撒草花。
  *
- * 与素材页样张的分工：样张是带台沿的展示块（`tileModel`），这里是平铺的地表 ——
  * 台面压在 y≈0，不挡泥痕 / 地基 / 网格线的层高；草叶花头是 lite 密度，
- * 石地（碎石 / 石板）直接跑样张的整体配方（`pushGravelDetail` / `pushRockyDetail`）。
- * 按行带分批（`BAND_ROWS` 格一带）：带是包围球的单位，镜头转到哪剔到哪；
- * `blocked` 里的格（建筑 / 田地）不撒草，变了只重建受影响的带（`rebuildBand`）。
+ * 石地（碎石 / 石板）走整体配方（`pushGravelDetail` / `pushRockyDetail`）。
+ * 按行带分批（`BAND_ROWS` 格一带）：带是包围球的单位，镜头转到哪剔到哪。
  *
  * 换季 / 积雪只重算颜色数组（`recolor`），位置与实例矩阵一次建好不动 ——
  * 每根的明度抖动与花瓣色号烤在记录里，石面细节按同一份配方重画颜色，不做几何。
@@ -62,7 +60,7 @@ interface FieldScatter {
   readonly height: number
 }
 
-/** 每种地形的 lite 摆法：绿格做「草飘动、草上有小花」，石地的碎石 / 石板走样张整体配方 */
+/** 每种地形的 lite 摆法：绿格做「草飘动、草上有小花」，石地的碎石 / 石板走整体配方 */
 const FIELD_SCATTER: Record<Terrain, FieldScatter> = {
   grass: { green: 54, straw: 0, flowers: 12, height: 0.15 },
   meadow: { green: 36, straw: 0, flowers: 8, height: 0.105 },
@@ -104,8 +102,6 @@ export type TerrainSurfaceOf = (
 /** 一格地形素材场：分带几何 + 一份廉价重算颜色的入口 */
 export interface TerrainField {
   readonly bands: readonly TerrainFieldBand[]
-  /** 这一格归哪一带 */
-  bandIndexOf(cell: TileCoord): number
   /**
    * 重算颜色：`which` 选写「当前」还是「换之后」那份（换季淡变两份各写一次）。
    * 只写颜色数组，位置与实例不动；`snow` 是雪量 0~1，往雪色描的份额；
@@ -117,11 +113,6 @@ export interface TerrainField {
     snow: number,
     surfaceOf: TerrainSurfaceOf,
   ): void
-  /**
-   * 重建一带（挡草的格变了）：旧几何就地释放，返回新的一带。
-   * 挂在场景里的旧网格由调用方拆，新的一带由调用方挂回去。
-   */
-  rebuildBand(index: number): TerrainFieldBand
 }
 
 /** 建场时记下的摆位配方：重算颜色时按它写回 */
@@ -135,7 +126,7 @@ interface HeadRecipe {
   readonly jitter: number
 }
 
-/** 石面细节的一段：样张整体配方在几何里的哪一段，换季按同一份配方重画颜色 */
+/** 石面细节的一段：整体配方在几何里的哪一段，换季按同一份配方重画颜色 */
 interface DetailRecipe {
   readonly from: number
   readonly terrain: Terrain
@@ -303,7 +294,6 @@ function buildBand(
   terrainOf: (coord: TileCoord) => Terrain | undefined,
   options: {
     readonly seed: number
-    readonly blocked: () => ReadonlySet<string>
     readonly density: number
     /** 石面细节建几何时的占位色板：颜色反正会被 `recolor` 重写 */
     readonly palette: TerrainTileColors
@@ -334,7 +324,7 @@ function buildBand(
     if (terrain === undefined) continue
     const at = tileCenter(cell.col, cell.row)
     const seed = tileSeed(options.seed, cell.col, cell.row)
-    // 水格不铺平色面、不撒草花：水面走样张整体配方（下面的细节段），开张的浅水格立两丛水草
+    // 水格不铺平色面、不撒草花：水面走整体配方（下面的细节段），开张的浅水格立两丛水草
     if (isWaterTerrain(terrain)) {
       if (terrain === 'lake' && lakeDecorOf(cell, seed)) {
         pushReeds(at, seed, bladeRecords, bladeRecipes)
@@ -349,7 +339,6 @@ function buildBand(
       surfaceTiles.push({ cell, terrain })
     }
     pushSurface(positions, { mottle, jitter, tiles, water }, at, seed, slot)
-    if (options.blocked().has(tileKey(cell))) continue
     const recipe = FIELD_SCATTER[terrain]
     const density = options.density
     const height = recipe.height
@@ -398,12 +387,11 @@ function buildBand(
     headRecords.push(flower.head)
     headRecipes.push(flower.headRecipe)
   }
-  // 石地的碎石 / 石板面与水面：样张的整体配方直接铺（换季 / 积雪按同一份配方重画颜色）
+  // 石地的碎石 / 石板面与水面：整体配方直接铺（换季 / 积雪按同一份配方重画颜色）
   for (const cell of cells) {
     const terrain = terrainOf(cell)
     if (terrain === undefined) continue
     if (terrain !== 'gravel' && terrain !== 'rocky' && !isWaterTerrain(terrain)) continue
-    if (options.blocked().has(tileKey(cell))) continue
     const seed = tileSeed(options.seed, cell.col, cell.row)
     const ctx: TileCtx = {
       positions,
@@ -485,17 +473,12 @@ export function buildTerrainField(
   terrainOf: (coord: TileCoord) => Terrain | undefined,
   options: {
     readonly seed: number
-    /** 挡草的格：给取值函数，重建一带时读的是当前那份 */
-    readonly blocked: () => ReadonlySet<string>
     readonly density: number
     readonly palette: TerrainTileColors
   },
 ): TerrainField {
   const bands: TerrainFieldBand[] = []
   const allRecipes: BandRecipes[] = []
-  const bandCells: TileCoord[][] = []
-  /** 行带号 → `bands` 下标：行带有空带时两者对不上，找带走这张表 */
-  const bandSlot = new Map<number, number>()
   const byBand = new Map<number, TileCoord[]>()
   for (const cell of cells) {
     const band = bandRowOf(cell.row)
@@ -503,10 +486,8 @@ export function buildTerrainField(
     if (list === undefined) byBand.set(band, [cell])
     else list.push(cell)
   }
-  for (const [band, list] of [...byBand.entries()].sort((a, b) => a[0] - b[0])) {
+  for (const [, list] of [...byBand.entries()].sort((a, b) => a[0] - b[0])) {
     const built = buildBand(list, terrainOf, options)
-    bandSlot.set(band, bands.length)
-    bandCells.push(list)
     bands.push(built.band)
     allRecipes.push(built.recipes)
   }
@@ -539,18 +520,7 @@ export function buildTerrainField(
 
   return {
     bands,
-    bandIndexOf: (cell) => bandSlot.get(bandRowOf(cell.row)) ?? -1,
     recolor,
-    rebuildBand(index: number): TerrainFieldBand {
-      const old = bands[index]!
-      old.geometry.dispose()
-      old.blades.geometry.dispose()
-      old.heads.geometry.dispose()
-      const built = buildBand(bandCells[index] ?? [], terrainOf, options)
-      bands[index] = built.band
-      allRecipes[index] = built.recipes
-      return built.band
-    },
   }
 }
 
@@ -586,7 +556,7 @@ function writeSurface(
     out[vertex * 3 + 1] = scratch[1]!
     out[vertex * 3 + 2] = scratch[2]!
   }
-  // 石面细节与水面：按同一份样张配方重画颜色（雪盖走色板自己的 `snow`）
+  // 石面细节与水面：按同一份配方重画颜色（雪盖走色板自己的 `snow`）
   const detailColors: number[] = []
   for (const detail of recipe.details) {
     const ctx: TileCtx = {
@@ -604,7 +574,7 @@ function writeSurface(
     else if (detail.terrain === 'rocky') pushRockyDetail(ctx)
     else {
       const [r, g, b] = surfaceOf(detail.cell, detail.terrain)
-      // 水面两档斑驳：主体色 + 压暗一档，与素材页样张同一口径
+      // 水面两档斑驳：主体色 + 压暗一档
       pushWaterRecipe(ctx, detail.shore, [
         new Color(r, g, b),
         new Color(r * 0.93, g * 0.93, b * 0.93),

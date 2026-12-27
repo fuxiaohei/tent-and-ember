@@ -28,9 +28,9 @@ src/
 │                            HomeToolbar (view / time) and SettingsPanel (settings / expand / season / weather) + homePrefs
 └── game/
     ├── core/                Rules and values: balance / time / seasons and weather / snow;
-    │                        core/hex/ is the hex map (shape / terrain / trees / rocks / fish / tiles)
-    │                        core/hex/startLand.ts composes the first parcel (the whole lite map)
-    ├── models/              Geometry and placement (data only): kit / terrain / nature
+    │                        core/hex/ is the hex map (shape / terrain / trees / rocks / fish / deposits / tiles)
+    │                        core/hex/grandLand.ts composes the whole 2×2 map by region; core/hex/expand.ts is the three-tier reveal
+    ├── models/              Geometry and placement (data only): kit / terrain / nature / villager
     ├── render/              Materials, scene layers and presentation parameters
     └── driver.ts            Driver layer: land + scene + presentation clock (the UI's only interface)
 
@@ -56,7 +56,7 @@ docs/params.json | params.md Auto-generated parameter tables; golden values in t
 | Want to change | Start here |
 |---|---|
 | Map shape, terrain, trees / rocks / fish | `core/balance.ts`, `core/hex/` (map size presets in `core/hex/mapSize.ts`), `render/terrainPalette.ts` |
-| The first (and only) parcel's composition | `core/hex/startLand.ts` |
+| The whole map's per-region composition and the reveal tiers | `core/hex/grandLand.ts`, `core/hex/expand.ts` |
 | Time, seasons, day/night, weather, snow | `core/gameTime.ts`, `core/season.ts`, `core/dayPhase.ts`, `core/weather.ts`, `core/snowCover.ts`, `render/dayTint.ts`, `driver.ts` |
 | Camera, picking, selection | `render/cameraRig.ts`, `render/scenePointer.ts`, `render/sceneSelection.ts` |
 | Scene layers (ground / terrain surface / grid lines / props / weather) | `render/hexGridScene.ts`, `render/scene*.ts` |

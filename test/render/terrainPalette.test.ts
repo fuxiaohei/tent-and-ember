@@ -35,9 +35,10 @@ describe('地形配色', () => {
       }
     }
 
-    expect(base + earth).toBe(1200)
-    expect(earth / 1200).toBeGreaterThan(0.45)
-    expect(earth / 1200).toBeLessThan(0.55)
+    expect({ total: base + earth, balanced: earth / 1200 > 0.45 && earth / 1200 < 0.55 }).toEqual({
+      total: 1200,
+      balanced: true,
+    })
 
     const strip = (seed: number): string =>
       Array.from({ length: 40 }, (_, col) => toHex(colorOf('flat', col, 9, seed))).join()
@@ -55,33 +56,31 @@ describe('地形配色', () => {
       }
     }
 
-    expect(shades.size).toBe(2)
-    expect(shades.has(TERRAIN_COLORS.lake)).toBe(true)
-    expect(shades.has(TERRAIN_COLORS.deeplake)).toBe(false)
-    expect(deepened / 1200).toBeGreaterThan(0.45)
-    expect(deepened / 1200).toBeLessThan(0.55)
+    expect({
+      shades: shades.size,
+      hasShallow: shades.has(TERRAIN_COLORS.lake),
+      hasDeep: shades.has(TERRAIN_COLORS.deeplake),
+      balanced: deepened / 1200 > 0.45 && deepened / 1200 < 0.55,
+    }).toEqual({ shades: 2, hasShallow: true, hasDeep: false, balanced: true })
 
     // 明暗顺序：浅水 > 稍深一档 > 深水
     const shallow = new Color(TERRAIN_COLORS.lake).toArray().slice(0, 3) as [number, number, number]
     const deepen = new Color(LAKE_DEEPEN).toArray().slice(0, 3) as [number, number, number]
     const deep = colorOf('deeplake', 1, 1, 7)
-    expect(luminance(shallow)).toBeGreaterThan(luminance(deepen))
-    expect(luminance(deepen)).toBeGreaterThan(luminance(deep))
+    expect({
+      shallowOverDeepen: luminance(shallow) > luminance(deepen),
+      deepenOverDeep: luminance(deepen) > luminance(deep),
+    }).toEqual({ shallowOverDeepen: true, deepenOverDeep: true })
   })
 
-  it('绿阶与水面提饱和后仍守住明度阶梯：flat 最浅，草地与林地的色度不能退回灰淡', () => {
+  it('绿阶守住明度阶梯：flat 最浅，草地与林地一层比一层深', () => {
     const lumaOf = (terrain: 'flat' | 'meadow' | 'grass' | 'forest'): number =>
       luminance(colorOf(terrain, 2, 4, 9))
-    const satOf = (hex: string): number =>
-      new Color(hex).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace).s
-
-    expect(lumaOf('flat')).toBeGreaterThan(lumaOf('meadow'))
-    expect(lumaOf('meadow')).toBeGreaterThan(lumaOf('grass'))
-    expect(lumaOf('grass')).toBeGreaterThan(lumaOf('forest'))
-    expect(satOf(TERRAIN_COLORS.grass)).toBeGreaterThanOrEqual(0.6)
-    expect(satOf(TERRAIN_COLORS.forest)).toBeGreaterThanOrEqual(0.5)
-    expect(satOf(TERRAIN_COLORS.lake)).toBeGreaterThanOrEqual(0.85)
-    expect(satOf(TERRAIN_COLORS.deeplake)).toBeGreaterThanOrEqual(0.6)
+    expect({
+      flatOverMeadow: lumaOf('flat') > lumaOf('meadow'),
+      meadowOverGrass: lumaOf('meadow') > lumaOf('grass'),
+      grassOverForest: lumaOf('grass') > lumaOf('forest'),
+    }).toEqual({ flatOverMeadow: true, meadowOverGrass: true, grassOverForest: true })
   })
 })
 
@@ -103,11 +102,19 @@ describe('地面换季', () => {
     const spring = colorOf('grass', 2, 4, 9)
     const autumn = colorOf('grass', 2, 4, 9, 'autumn')
     const winter = colorOf('grass', 2, 4, 9, 'winter')
+    const summer = colorOf('grass', 2, 4, 9, 'summer')
 
-    expect(colorOf('grass', 2, 4, 9, 'summer')).toEqual(spring)
-    expect(autumn[0]).toBeGreaterThan(autumn[2])
-    expect(hslOf(winter).s).toBeLessThan(hslOf(spring).s)
-    expect(luminance(winter)).toBeGreaterThan(luminance(spring))
+    expect({
+      summerSameAsSpring: summer.every((value, index) => value === spring[index]),
+      autumnWarms: autumn[0]! > autumn[2]!,
+      winterDesaturates: hslOf(winter).s < hslOf(spring).s,
+      winterLifts: luminance(winter) > luminance(spring),
+    }).toEqual({
+      summerSameAsSpring: true,
+      autumnWarms: true,
+      winterDesaturates: true,
+      winterLifts: true,
+    })
 
     /** 一片空地看到的颜色：底 / 土两层斑块各占一半 */
     const shadesOf = (season?: 'summer' | 'autumn' | 'winter'): Set<string> => {

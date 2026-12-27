@@ -15,7 +15,7 @@ const SEASON_ICONS: Record<SeasonKind, Component<IconProps>> = {
   winter: IconSnow,
 }
 
-/** 每次调用现取文案：模块顶层读一次会钉在加载时的语种，切换后不跟着换 */
+/** 四季的选项表：图标 + 当前语种的文案 */
 export function seasonOptions(): readonly DropdownOption<SeasonKind>[] {
   return SEASON_ORDER.map((season) => ({
     value: season,

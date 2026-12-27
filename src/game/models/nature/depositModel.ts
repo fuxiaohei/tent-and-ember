@@ -3,37 +3,33 @@ import { Color } from 'three/webgpu'
 import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import { mulberry32 } from '@src/game/core/random'
 import { localFrame, TAU, type Vec3 } from '@src/game/models/kit/geometry'
-import { makeShading } from '@src/game/models/kit/light'
 import { PALETTE, PATCH_Y } from '@src/game/models/kit/palette'
 import { pushPebble } from '@src/game/models/kit/primitives'
 import { pushShadowDisc } from '@src/game/models/kit/shadow'
-import { SHADOW_LAYER_Y } from '@src/game/models/layers'
-import { ROCK_SHADOW_OPACITY, pushTintedRock } from './rockModel'
+import { ROCK_BASE_Y, ROCK_SHADOW_OPACITY, ROCK_SHADING, pushTintedRock } from './rockModel'
 
 export const DEPOSIT_SHADOW_COLOR = '#523c2e'
 export const DEPOSIT_SHADOW_OPACITY = ROCK_SHADOW_OPACITY
 
-/** 采土场、砖窑与村民手中的土块共用。 */
-export const CLAY_COLORS: readonly Color[] = ['#c1703f', '#d2844c', '#db9759', '#e7ad72'].map(
+/** 黏土的四档土色（深 → 浅） */
+const CLAY_COLORS: readonly Color[] = ['#c1703f', '#d2844c', '#db9759', '#e7ad72'].map(
   (hex) => new Color(hex),
 )
-export const CLAY_WET = new Color('#9a603f')
-export const CLAY_LUMP_COLORS: readonly [Color, Color] = [CLAY_COLORS[0]!, CLAY_WET]
+const CLAY_WET = new Color('#9a603f')
 const CLAY_TOP = new Color('#f0c084')
 const CLAY_CRACK = new Color('#6b4430')
 const SILT = new Color('#84a89a')
 const GLINT = new Color('#d8ddbe')
 
-/** 采矿场、工坊与村民手里的矿石共用，灰铁和锈色交替。 */
-export const IRON_COLORS: readonly Color[] = ['#6b7480', '#b04f28', '#7a8490', '#cf6a34'].map(
+/** 铁矿的四档色：灰铁与锈色交替 */
+const IRON_COLORS: readonly Color[] = ['#6b7480', '#b04f28', '#7a8490', '#cf6a34'].map(
   (hex) => new Color(hex),
 )
 const HOST = new Color('#434c5c')
 const STEEL = new Color('#9fb0bd')
 const OXIDE = new Color('#f09a4c')
-const { tri, quadSide } = makeShading(0.6, 0.46)
+const { tri, quadSide } = ROCK_SHADING
 const UP: Vec3 = [0, 1, 0]
-const BASE_Y = SHADOW_LAYER_Y + 0.002
 
 /** 相邻两根棱之间的分层断面，从底向上逐层相接。 */
 function pushStrata(
@@ -70,15 +66,15 @@ function pushClay(positions: number[], colors: number[], deposit: DepositPlaceme
   }
   patch(0, 0, 1.57, 1.34, PATCH_Y, CLAY_COLORS[1]!)
   patch(0.04, 0.03, 1.24, 1.08, PATCH_Y + 0.001, CLAY_WET)
-  patch(0.61, 0.22, 0.48, 0.36, BASE_Y, SILT)
+  patch(0.61, 0.22, 0.48, 0.36, ROCK_BASE_Y, SILT)
   for (const [u, v, w] of [[0.6, 0.36, 0.24], [0.82, 0.22, 0.16]] as const) {
-    const y = BASE_Y + 0.001
+    const y = ROCK_BASE_Y + 0.001
     tri(positions, colors, at(u - w / 2, v, y), at(u, v - 0.035, y), at(u + w / 2, v, y), GLINT, 1, UP)
   }
 
   // 裂口只留在干岸，三个尖头从同一个折点向外变细。
   for (const a of [1.46, 2.72, 4.78, 5.76]) {
-    const y = BASE_Y - 0.001
+    const y = ROCK_BASE_Y - 0.001
     const point = (angle: number, r: number) => at(Math.cos(angle) * r, Math.sin(angle) * r * 0.85, y)
     const l = point(a - 0.023, 1.13)
     const r = point(a + 0.023, 1.13)
@@ -89,13 +85,13 @@ function pushClay(positions: number[], colors: number[], deposit: DepositPlaceme
 
   // 水蚀的断面：暗湿的底脚、浅色夹层和晒干的平顶。
   const mound = (u: number, v: number, radius: number, height: number, tone: Color) => {
-    const top = at(u, v, BASE_Y + height * scale)
+    const top = at(u, v, ROCK_BASE_Y + height * scale)
     const ribs: Vec3[][] = []
     for (let i = 0; i < 8; i++) {
       const a = i * TAU / 8
       const r = radius * (0.78 + rng() * 0.31)
       const h = height * scale * (0.68 + 0.24 * rng())
-      const p = (s: number, t: number) => at(u + s * r * Math.cos(a), v + s * r * Math.sin(a), BASE_Y + t * h)
+      const p = (s: number, t: number) => at(u + s * r * Math.cos(a), v + s * r * Math.sin(a), ROCK_BASE_Y + t * h)
       const layer = 0.43 + 0.16 * Math.cos(a)
       ribs.push([p(1, 0), p(0.82, layer), p(0.78, layer + rng() * 0.13), p(0.51, 1)])
     }
@@ -111,7 +107,7 @@ function pushClay(positions: number[], colors: number[], deposit: DepositPlaceme
   mound(0.24, -0.52, 0.44, 0.31, CLAY_COLORS[1]!)
   mound(-0.13, 0.47, 0.41, 0.25, CLAY_COLORS[3]!)
   for (const [u, v, r] of [[-1, 0.36, 0.16], [-0.84, 0.58, 0.09], [0.49, 0.75, 0.12], [0.73, -0.57, 0.16]] as const) {
-    const [px, y, pz] = at(u, v, BASE_Y)
+    const [px, y, pz] = at(u, v, ROCK_BASE_Y)
     pushPebble(positions, colors, px, pz, r * scale, r * scale * 0.76, CLAY_COLORS[1]!, y)
   }
   for (const [u, v] of [[0.97, -0.1], [0.24, 0.74]] as const) {
@@ -119,16 +115,16 @@ function pushClay(positions: number[], colors: number[], deposit: DepositPlaceme
       const a = i * 2.4
       const dx = Math.cos(a)
       const dz = Math.sin(a)
-      const tip = at(u + dx * 0.16, v + dz * 0.16, BASE_Y + scale * (0.15 + rng() * 0.18))
-      const left = at(u - dz * 0.06, v + dx * 0.06, BASE_Y)
-      const right = at(u + dz * 0.06, v - dx * 0.06, BASE_Y)
+      const tip = at(u + dx * 0.16, v + dz * 0.16, ROCK_BASE_Y + scale * (0.15 + rng() * 0.18))
+      const left = at(u - dz * 0.06, v + dx * 0.06, ROCK_BASE_Y)
+      const right = at(u + dz * 0.06, v - dx * 0.06, ROCK_BASE_Y)
       tri(positions, colors, left, right, tip, i % 2 ? PALETTE.sproutDark : PALETTE.crop, 1, UP)
     }
   }
 }
 
 /** 铁矿的露头：错开的断面沿同一方向倾斜，铁锈带嵌在岩体中间。 */
-export function pushIronVein(positions: number[], colors: number[],
+function pushIronVein(positions: number[], colors: number[],
   deposit: Pick<DepositPlacement, 'x' | 'z' | 'scale' | 'yaw' | 'variant'>, snow: number): void {
   const { x, z, scale, yaw, variant } = deposit
   const rng = mulberry32(variant)
@@ -146,7 +142,7 @@ export function pushIronVein(positions: number[], colors: number[],
       const h = height * (0.72 + 0.24 * Math.cos(a) + rng() * 0.22)
       const p = (s: number, t: number): Vec3 => {
         const [px, pz] = frame((u + r * s * Math.cos(a) + h * t * 0.16) * scale, (v + r * s * Math.sin(a)) * scale)
-        return [px, BASE_Y + h * t * scale, pz]
+        return [px, ROCK_BASE_Y + h * t * scale, pz]
       }
       const seam = 0.3 + 0.21 * Math.sin(a) + rng() * 0.16
       const width = i % 2 === 0 ? 0.16 + rng() * 0.19 : rng() * 0.045
@@ -178,13 +174,6 @@ export function pushIronVein(positions: number[], colors: number[],
 export function pushDeposit(positions: number[], colors: number[], deposit: DepositPlacement, snow = 0): void {
   if (deposit.kind === 'clay') pushClay(positions, colors, deposit)
   else pushIronVein(positions, colors, deposit, snow)
-}
-
-export function collectDepositColors(deposits: readonly DepositPlacement[], snow: number): number[] {
-  const positions: number[] = []
-  const colors: number[] = []
-  for (const deposit of deposits) pushDeposit(positions, colors, deposit, snow)
-  return colors
 }
 
 export function pushDepositShadow(positions: number[], deposit: DepositPlacement, y: number): void {

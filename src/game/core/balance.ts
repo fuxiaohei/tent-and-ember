@@ -1,6 +1,6 @@
 /**
  * 数值表：**调平衡会改的数字**都住这里 —— 时间流速与日历 / 地块规模与种子 /
- * 每格树石数量 / 林地、石滩、内湖的构成比例 / 鱼与积雪。
+ * 每格树石数量 / 林地、石滩、内湖的构成比例 / 矿点规模 / 鱼与积雪。
  *
  * 边界：只收「改一个数，节奏或画面比例就变」的量。算法内部阈值（半径 / 噪声 / 盐值 /
  * 评分 / 重试）、表现时长（淡入淡出）、配色与几何留在各自模块。
@@ -142,6 +142,27 @@ export const FLAT_SHARE_MAX = 0.32
 
 // —— 资源 ——
 
+/** 黏土 / 铁矿各占新块陆地的份额 */
+export const CLAY_SHARE = 0.024
+export const IRON_SHARE = 0.021
+
+/** 矿点规模：一片矿的格数上下限与单片最小格数 */
+export interface DepositTuning {
+  readonly clayMin: number
+  readonly clayMax: number
+  readonly ironMin: number
+  readonly ironMax: number
+  readonly clayPatchMin: number
+}
+
+export const DEPOSIT_TUNING: DepositTuning = {
+  clayMin: 11,
+  clayMax: 18,
+  ironMin: 9,
+  ironMax: 17,
+  clayPatchMin: 3,
+}
+
 /** 每棵树出多少木头：[下限, 上限] 闭区间 */
 export const WOOD_PER_TREE: readonly [number, number] = [30, 40]
 
@@ -159,9 +180,6 @@ export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, n
   lake: [60, 120],
   deeplake: [120, 180],
 }
-
-/** 鱼每恢复 1 点要多少游戏秒：2 小时 */
-export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
 // —— 积雪覆盖 ——
 

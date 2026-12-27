@@ -12,9 +12,9 @@ import {
   type TileCoord,
   type TileFrame,
 } from '@src/game/core/hex/coords'
-import { DEFAULT_MAP_SIZE, globalFrameOf } from '@src/game/core/hex/mapSize'
+import { MAX_FRAME } from '@src/game/core/hex/expand'
 import { mixSeed, mulberry32, shuffle } from '@src/game/core/random'
-import { isForestElement, type TileMap } from '@src/game/core/hex/tiles'
+import { isForestElement, type TileInfo, type TileMap } from '@src/game/core/hex/tiles'
 import type { Terrain } from '@src/game/core/hex/terrain'
 
 /** 围栏 / 树墙所在的边：本格 + 第几条边（0 = 东，顺时针到东北） */
@@ -54,18 +54,22 @@ const SHEEP_SEED_SALT = 0x51ee3
 const keyOf = (frame: TileFrame, coord: TileCoord): number =>
   localKey(frame, coord.col, coord.row)
 
+/** 一片格子的格心均值 */
+function meanCenterOf(cells: readonly TileCoord[]): { x: number; z: number } {
+  const sum = cells.reduce(
+    (acc, cell) => {
+      const at = tileCenter(cell.col, cell.row)
+      return { x: acc.x + at.x, z: acc.z + at.z }
+    },
+    { x: 0, z: 0 },
+  )
+  return { x: sum.x / cells.length, z: sum.z / cells.length }
+}
+
 /** 能放羊的地表：长草的空地，不站树石，也不进水面 */
 const PASTURE_TERRAINS: ReadonlySet<Terrain> = new Set(['meadow', 'grass'])
 
-function isPasture(
-  tiles: TileMap,
-  coord: TileCoord,
-  region: ReadonlySet<number>,
-  frame: TileFrame,
-): boolean {
-  if (!region.has(keyOf(frame, coord))) return false
-  const tile = tiles.get(coord)
-  if (tile === undefined || !tile.inside) return false
+function isPasture(tile: TileInfo): boolean {
   return PASTURE_TERRAINS.has(tile.terrain) && tile.element === undefined
 }
 
@@ -168,7 +172,7 @@ export function buildSheepPen(
   seed: number,
   tiles: TileMap,
   region: ReadonlySet<number>,
-  frame: TileFrame = globalFrameOf(DEFAULT_MAP_SIZE),
+  frame: TileFrame = MAX_FRAME,
   relaxed = false,
 ): SheepPen | null {
   /** 这片区域里站得住羊的格子；顺手算这片区域的中心，选址时偏向它 */
@@ -186,7 +190,7 @@ export function buildSheepPen(
       const center = tileCenter(col, row)
       sumX += center.x
       sumZ += center.z
-      if (isPasture(tiles, coord, region, frame)) pasture.add(keyOf(frame, coord))
+      if (isPasture(tile)) pasture.add(keyOf(frame, coord))
     }
   }
   if (islandCells === 0 || pasture.size === 0) return null
@@ -200,21 +204,18 @@ export function buildSheepPen(
     (count, index, list) => list.indexOf(count) === index,
   )
 
-  let best: { cells: readonly number[]; score: number } | null = null
+  let best: {
+    cells: readonly number[]
+    score: number
+    boundary: ReturnType<typeof boundaryOf>
+  } | null = null
   for (const count of counts) {
     for (const startKey of pasture) {
       const cells = grow(startKey, count, pasture, frame)
       if (cells === null) continue
       const boundary = boundaryOf(cells, tiles, region, frame)
       if ((!relaxed && boundary.trees.length < 2) || boundary.fence.length < 3) continue
-      const center = cells.reduce(
-        (acc, key) => {
-          const coord = decodeLocalKey(frame, key)
-          const at = tileCenter(coord.col, coord.row)
-          return { x: acc.x + at.x / cells.length, z: acc.z + at.z / cells.length }
-        },
-        { x: 0, z: 0 },
-      )
+      const center = meanCenterOf(cells.map((key) => decodeLocalKey(frame, key)))
       const distance = Math.hypot(center.x - mean.x, center.z - mean.z)
       const trees = boundary.trees.length
       const score =
@@ -225,7 +226,7 @@ export function buildSheepPen(
         Math.max(0, trees - 8) * 8 -
         distance * 1.2
       if (best === null || score > best.score) {
-        best = { cells, score }
+        best = { cells, score, boundary }
       }
     }
     if (best !== null) break
@@ -235,7 +236,7 @@ export function buildSheepPen(
   const cells = best.cells
     .map((key) => decodeLocalKey(frame, key))
     .sort((a, b) => a.row - b.row || a.col - b.col)
-  const boundary = boundaryOf(best.cells, tiles, region, frame)
+  const boundary = best.boundary
   const sheepRandom = mulberry32(mixSeed(seed, SHEEP_COUNT_SALT))
   const sheepCount =
     SHEEP_COUNT_MIN + Math.floor(sheepRandom() * (SHEEP_COUNT_MAX - SHEEP_COUNT_MIN + 1))

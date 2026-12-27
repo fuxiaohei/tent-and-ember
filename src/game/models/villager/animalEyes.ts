@@ -7,12 +7,12 @@ const HIGHLIGHT = new Color('#ffffff')
 
 /** 两只眼睛共用一根骨，沿眼中线一起眨动。眼面顺着脸颊斜向两侧。 */
 export function pushAnimalEyes(
-  positions: number[], colors: number[], x: number, z: number, size = 1,
+  positions: number[], colors: number[], x: number, z: number,
 ): void {
   for (const side of [-1, 1]) {
     const face: Vec3 = [side, 0, 1]
     const eye = (u: number, y: number, lift = 0): Vec3 => [
-      side * (x + (u + lift) * size), y * size, z + (lift - u) * size,
+      side * (x + u + lift), y, z + lift - u,
     ]
     cap(positions, colors, [
       eye(-0.014, 0), eye(-0.01, 0.016), eye(0, 0.023), eye(0.01, 0.016),

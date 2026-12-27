@@ -4,17 +4,14 @@
  * 每个顶点的柔度（`swayFlex`）由 `treeModel` 按高度烘进几何：
  * 树根 0 不动，树冠 1 摆最大。X / Z 两个方向用不同频率（Z 慢一点、相位差 1.7），
  * 摇起来才不会像钟摆。
- *
- * 地图与素材页共用这一份，时间 uniform 与色调用各自场景喂（暂停时一起冻住）。
  */
 import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu'
 import { attribute, float, mix, positionLocal, sin, uniform, vec3 } from 'three/tsl'
-import type { RevealAlpha } from '@src/game/render/reveal'
 
 /** 场景动画时钟：树摆与湖面波光共用同一个 uniform，暂停时一起停 */
 export type SceneClock = ReturnType<typeof uniform<'float'>>
 
-/** 场景色调：白天的白、夜里的冷蓝，乘在顶点色上（素材页的昼夜切换用） */
+/** 场景色调：白天的白、夜里的冷蓝，乘在顶点色上 */
 export type SceneTint = ReturnType<typeof uniform<'color'>>
 
 export function createSceneTint(): SceneTint {
@@ -38,17 +35,8 @@ export function createTreeMaterial(
   time: SceneClock,
   tint: SceneTint = createSceneTint(),
   blend: SeasonBlend = createSeasonBlend(),
-  /** 逐格显形的淡入：给了就透明度走它 */
-  revealAlpha?: RevealAlpha,
 ): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
-  if (revealAlpha !== undefined) {
-    material.opacityNode = revealAlpha
-    material.transparent = true
-    material.depthWrite = false
-    // 双面透明默认正反两趟；单趟就够（树的面片正反都看得见，不靠两趟排深度）
-    material.forceSinglePass = true
-  }
   material.colorNode = mix(
     attribute('color', 'vec3'),
     attribute('colorNext', 'vec3'),

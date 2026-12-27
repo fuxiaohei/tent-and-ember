@@ -2,7 +2,7 @@
  * 未解锁地块上的雾：低矮云团铺满还没露出的格，扩大时这圈雾上飘、散开、淡出。
  *
  * 雾按「扩大环」一环一份几何：打开哪一环就放哪一份（`openRing`）；
- * 雾底盖住的树石不画（`hides`），和云海同一个规矩。几何复用 `models/nature/cloudModel.ts`。
+ * 雾底盖住的树不画（`hides`），和云海同一个规矩。几何复用 `models/nature/cloudModel.ts`。
  */
 import {
   BufferGeometry,
@@ -31,7 +31,7 @@ export const FOG_OPEN_SECONDS = 1.8
 /** 散开时每朵向外飘的距离与抬起的高度（世界单位） */
 const OPEN_DRIFT = 3.6
 const OPEN_LIFT = 0.5
-/** 雾毯平时的波动：整环轻轻起伏 + 横向轻摆（振幅 / 一圈的现实秒） */
+/** 雾毯平时的波动：整环轻轻起伏 + 横向轻摆（振幅 / 一圈的场景秒） */
 const BOB_Y = 0.12
 const BOB_X = 0.08
 const BOB_PERIOD = 8
@@ -48,7 +48,7 @@ export interface FogLayerDeps {
 export interface FogLayer {
   /** 昼夜色调乘在这些材质上 */
   readonly materials: readonly MeshBasicMaterial[]
-  /** 这一点在不在还没散开的雾底（雾盖住的树石不画） */
+  /** 这一点在不在还没散开的雾底（雾盖住的树不画） */
   hides(x: number, z: number): boolean
   /** 打开第 tier 档新露出的那圈雾 */
   openRing(tier: number): void
@@ -104,6 +104,8 @@ export function createFogLayer(deps: FogLayerDeps): FogLayer {
   const rings: Ring[] = []
   const footprints: { ring: Ring; x: number; z: number; radius: number }[] = []
   const center = tileCenter(MAX_FRAME.cols / 2, MAX_FRAME.rows / 2)
+  /** 波动时钟：按 `scaledSeconds` 累加，暂停冻住、倍速成比例 */
+  let clock = 0
   for (let tier = deps.tier + 1; tier <= MAX_TIER; tier++) {
     const clouds = ringClouds(tier, deps.seed)
     const positions: number[] = []
@@ -167,7 +169,7 @@ export function createFogLayer(deps: FogLayerDeps): FogLayer {
     },
     advance(scaledSeconds: number, realSeconds: number): boolean {
       let active = false
-      const clock = (Date.now() / 1000) % BOB_PERIOD
+      clock += scaledSeconds
       for (const ring of rings) {
         if (!ring.opened) {
           // 波动：整环轻轻起伏 + 横向轻摆
@@ -177,7 +179,7 @@ export function createFogLayer(deps: FogLayerDeps): FogLayer {
             BOB_Y * Math.sin(angle),
             0,
           )
-          if (scaledSeconds > 0 || realSeconds > 0) active = true
+          if (scaledSeconds > 0) active = true
           continue
         }
         if (ring.progress >= 1) continue

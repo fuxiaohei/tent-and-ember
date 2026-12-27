@@ -34,7 +34,7 @@ import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import type { SnowCoverStamp } from '@src/game/core/snowCover'
 import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/treeModel'
 import { createGroundLayer } from '@src/game/render/sceneGround'
-import { createTerrainLayer } from '@src/game/render/sceneTerrain'
+import { createTerrainLayer, settlePair } from '@src/game/render/sceneTerrain'
 import {
   createGridLines,
   GRID_LINE_COLOR,
@@ -115,7 +115,7 @@ export interface HexGridScene {
   setEdgePan(enabled: boolean): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
   advance(scaledSeconds: number, realSeconds: number): void
-  /** 扩大一档：这圈雾上飘散开，雾底的树石重新长出来 */
+  /** 扩大一档：这圈雾上飘散开，雾底的树重新长出来 */
   openRing(tier: number): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
   resetView(): void
@@ -181,11 +181,11 @@ export async function createHexGridScene(
   }
 
   // —— 地面与岸线 ——
-  let cells = grid.cells
+  const cells = grid.cells
   /** 水格单独一张 mesh：湖面要挂波光与翻色属性，地面那层不掺和 */
   const isWater = (cell: TileCoord): boolean => isWaterTerrain(liveTiles.get(cell)?.terrain)
-  let waterCells = cells.filter(isWater)
-  let landCells = cells.filter((cell) => !isWater(cell))
+  const waterCells = cells.filter(isWater)
+  const landCells = cells.filter((cell) => !isWater(cell))
 
   /** 场景动画时钟：树摆与湖面波光共用，`advance()` 一次推进两处 */
   const sceneTime = uniform(0)
@@ -282,7 +282,7 @@ export async function createHexGridScene(
     for (const pen of wanted) {
       if (penLayers.has(pen)) continue
       const layer = createSheepPenLayer({ scene, sceneTint, pen })
-      layer.advance(0, dayPhaseAt(lastTotalSeconds).phase !== 'night')
+      layer.advance(0, sheepAwake())
       penLayers.set(pen, layer)
       changed = true
     }
@@ -297,6 +297,9 @@ export async function createHexGridScene(
   /** 日夜交替开关：关 = 定格白天（白天那一拍的色调不动） */
   let dayNightOn = true
   const DAYLIGHT: { readonly phase: 'day'; readonly progress: number } = { phase: 'day', progress: 0 }
+
+  /** 羊醒着：定格白天就永远醒着，否则看当前时刻是不是夜里 */
+  const sheepAwake = (): boolean => !dayNightOn || dayPhaseAt(lastTotalSeconds).phase !== 'night'
 
   /** 把当前时刻的色调落到材质与清屏色上：白天清屏透明，夜里不透明 */
   const applyTime = (totalGameSeconds: number): void => {
@@ -330,34 +333,30 @@ export async function createHexGridScene(
     options.onZoomChange?.(rig.view.zoom)
   }
 
+  /** 冰封程度按过渡进度落到 uniform */
+  const applyLakeFrozen = (t: number): void => {
+    ground.lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * t
+  }
+
   /** 把当前显示的颜色落成新起点：过渡走完（t=1）或中途换季（t<1）都走这里 */
   const settleSeasonFade = (): void => {
     if (!fading) return
     const t = seasonBlend.value
-    /** 逐顶点混到 `now` 里；t=1 就是整份换过去，t<1 是停在当前画面上 */
-    const settleColors = (
-      now: Float32BufferAttribute | null,
-      next: Float32BufferAttribute | null,
-    ): void => {
-      if (now === null || next === null) return
-      for (let index = 0; index < now.array.length; index++) {
-        now.array[index] += (next.array[index]! - now.array[index]!) * t
-      }
-      now.needsUpdate = true
-    }
-    settleColors(ground.fillColorAttribute, ground.fillColorNext)
+    // 逐顶点混到 `now` 里；t=1 就是整份换过去，t<1 是停在当前画面上
+    settlePair(ground.fillColorAttribute, ground.fillColorNext, t)
     for (const batch of treeBatches) {
-      settleColors(batch.colors, batch.colorsNext)
+      settlePair(batch.colors, batch.colorsNext, t)
     }
     terrainLayer.settle(t)
     if (ground.lakeGeometry !== null) {
-      settleColors(
-        ground.lakeGeometry.getAttribute('color') as Float32BufferAttribute,
-        ground.lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute,
+      settlePair(
+        ground.lakeGeometry.getAttribute('color')!,
+        ground.lakeGeometry.getAttribute('colorNext')!,
+        t,
       )
     }
     ground.lakePairFrom.value.lerpVectors(ground.lakePairFrom.value, ground.lakePairTo.value, t)
-    ground.lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * t
+    applyLakeFrozen(t)
     fading = false
     seasonBlend.value = 0
   }
@@ -443,8 +442,8 @@ export async function createHexGridScene(
     capture(): Promise<Blob | null> {
       render()
       const shot = document.createElement('canvas')
-      shot.width = Math.round(canvas.clientWidth * window.devicePixelRatio)
-      shot.height = Math.round(canvas.clientHeight * window.devicePixelRatio)
+      shot.width = Math.round(canvas.clientWidth * renderer.getPixelRatio())
+      shot.height = Math.round(canvas.clientHeight * renderer.getPixelRatio())
       const context = shot.getContext('2d')
       if (context === null) return Promise.resolve(null)
       context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--page-bg')
@@ -500,17 +499,16 @@ export async function createHexGridScene(
       const propsActive = (currentProps.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const terrainActive = terrainLayer.visible && scaledSeconds > 0
       const terrainFadeActive = terrainLayer.advance(realSeconds)
-      const sheepAwake = dayPhaseAt(lastTotalSeconds).phase !== 'night'
       let sheepActive = false
       for (const layer of penLayers.values()) {
-        if (layer.advance(scaledSeconds, sheepAwake)) sheepActive = true
+        if (layer.advance(scaledSeconds, sheepAwake())) sheepActive = true
       }
       if (propsActive || terrainActive) sceneTime.value += scaledSeconds
       // 换季按现实秒淡：暂停时也要走完
       let seasonActive = false
       if (fading) {
         seasonBlend.value = Math.min(1, seasonBlend.value + realSeconds / SEASON_FADE_SECONDS)
-        ground.lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * seasonBlend.value
+        applyLakeFrozen(seasonBlend.value)
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }
@@ -539,10 +537,8 @@ export async function createHexGridScene(
     },
     openRing(tier: number): void {
       fog.openRing(tier)
-      // 雾底的树石重新长出来
+      // 雾底的树重新长出来
       setTrees(currentProps.trees.filter((tree) => !hidden(tree)))
-      setRocks(currentProps.rocks)
-      setDeposits(currentProps.deposits ?? [])
       // 雾底的羊圈才挂出来
       applySheepPens(currentPens)
       render()

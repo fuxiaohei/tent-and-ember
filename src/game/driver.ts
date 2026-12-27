@@ -15,6 +15,7 @@ import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { isFrozenTile, type SeasonKind } from '@src/game/core/season'
 import { mapNameOf } from '@src/game/core/mapName'
 import {
   advanceGameSeconds,
@@ -26,7 +27,6 @@ import {
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
-import type { SeasonKind } from '@src/game/core/season'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import { stepSnowLevel, type SnowCoverStamp } from '@src/game/core/snowCover'
 import {
@@ -36,31 +36,43 @@ import {
 } from '@src/game/render/hexGridScene'
 import type { SceneStats } from '@src/game/render/sceneStats'
 
-// 页面要用的实现类型由驱动层转出去：页面只跟 driver 打交道，不碰 render
+// 页面要用的实现类型与读数口径常量由驱动层转出去：页面只跟 driver 打交道，不碰 render 与 core
 export type { CameraMode } from '@src/game/render/hexGridScene'
 export type { SceneStats } from '@src/game/render/sceneStats'
+export { DAYS_PER_SEASON } from '@src/game/core/balance'
+export { MAX_TIER } from '@src/game/core/hex/expand'
+export { MIN_ZOOM, MAX_ZOOM } from '@src/game/render/cameraRig'
 
-/** 点开的一格：地形 / 元素 / 资源读数 */
+/** 点开的一格：地形 / 元素 / 结冰 / 资源读数 */
 export interface TileSelection {
   readonly coord: TileCoord
   readonly terrain: Terrain
   readonly element?: GroundElement
+  /** 冬天冻住的水面 */
+  readonly frozen: boolean
   readonly resources: TileResources
 }
 
-/** 页面读得到的一份现状：时刻 / 季节 / 天气 / 雪量 / 镜头与选中格 */
+/** 页面读得到的一份现状：时刻 / 日历 / 天气 / 雪量 / 镜头 / 开关 / 选中格 */
 export interface LiteView {
   readonly name: string
   readonly seconds: number
   readonly clock: GameClock
   readonly calendar: GameCalendar
-  readonly season: SeasonKind
   readonly weather: Weather
   readonly speed: GameSpeed
   readonly snow: SnowCoverStamp
   /** 当前扩大档位：0 = 起始窗，`MAX_TIER` = 整图 */
   readonly tier: number
   readonly zoom: number
+  /** 镜头拖拽行为：平移 / 旋转 */
+  readonly camera: CameraMode
+  /** 日夜交替 */
+  readonly dayNight: boolean
+  /** 地形素材 */
+  readonly terrainSurface: boolean
+  /** 贴边滚屏 */
+  readonly edgePan: boolean
   readonly stats: SceneStats | null
   readonly tile: TileSelection | null
 }
@@ -68,7 +80,7 @@ export interface LiteView {
 export type LiteEvent =
   | { readonly type: 'scene-ready' }
   | { readonly type: 'scene-failed'; readonly message: string }
-  /** 时刻 / 季节 / 天气 / 雪量 / 镜头 / 选中格变了：重读 `view()` */
+  /** 时刻 / 日历 / 天气 / 雪量 / 镜头 / 开关 / 选中格变了：重读 `view()` */
   | { readonly type: 'state-changed' }
 
 export interface LiteDriverOptions {
@@ -132,8 +144,10 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let snowHour = Math.floor(seconds / 3600)
   let tier = 0
   let zoom = 1
+  /** 镜头拖拽行为：平移 / 旋转 */
+  let cameraMode: CameraMode = 'pan'
   let stats: SceneStats | null = null
-  let tile: TileSelection | null = null
+  let selected: TileCoord | null = null
   /** 三个表现开关：场景没起来时先存着，就绪后照现值落到场景 */
   let dayNightOn = true
   let terrainSurfaceOn = true
@@ -170,6 +184,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       coord,
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
+      frozen: isFrozenTile(info.terrain, calendarAt(seconds).season),
       resources: tileResourcesOf(land.props, land.fish, coord),
     }
   }
@@ -201,19 +216,24 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
 
   const driver: LiteDriver = {
     view(): LiteView {
+      const calendar = calendarAt(seconds)
       return {
         name,
         seconds,
         clock: clockAt(seconds),
-        calendar: calendarAt(seconds),
-        season: calendarAt(seconds).season,
+        calendar,
         weather,
         speed,
         snow: snowStamp(),
         tier,
         zoom,
+        camera: cameraMode,
+        dayNight: dayNightOn,
+        terrainSurface: terrainSurfaceOn,
+        edgePan: edgePanOn,
         stats,
-        tile,
+        // 选中格现算：结冰跟着当季走
+        tile: selected === null ? null : tileSelectionOf(selected),
       }
     },
     step,
@@ -274,7 +294,9 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       driver.setSpeed(speed === 0 ? resumeSpeed : 0)
     },
     setCameraMode(mode: CameraMode): void {
+      cameraMode = mode
       scene?.setMode(mode)
+      emitState(true)
     },
     setWeather(next: Weather): void {
       weather = next
@@ -298,19 +320,23 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     setDayNight(enabled: boolean): void {
       dayNightOn = enabled
       scene?.setDayNight(enabled)
+      emitState(true)
     },
     setTerrainSurface(enabled: boolean): void {
       terrainSurfaceOn = enabled
       scene?.setTerrainSurface(enabled)
+      emitState(true)
     },
     setEdgePan(enabled: boolean): void {
       edgePanOn = enabled
       scene?.setEdgePan(enabled)
+      emitState(true)
     },
     select(coord: TileCoord | null): void {
-      const next = coord === null || sameCoord(tile?.coord ?? null, coord) ? null : tileSelectionOf(coord)
-      tile = next
-      scene?.setSelected(next?.coord ?? null)
+      const picked =
+        coord === null || sameCoord(selected, coord) ? null : tileSelectionOf(coord)
+      selected = picked?.coord ?? null
+      scene?.setSelected(selected)
       emitState(true)
     },
     centerOn(coord: TileCoord): void {

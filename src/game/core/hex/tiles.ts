@@ -41,25 +41,6 @@ export function isForestElement(element: GroundElement | undefined): boolean {
   return element === 'dense-forest' || element === 'sparse-forest'
 }
 
-/** 石滩元素：岩床 / 砾石边，格子上摆着石头 */
-export function isStoneElement(element: GroundElement | undefined): boolean {
-  return element === 'many-stones' || element === 'few-stones'
-}
-
-/** 黏土矿 */
-export function isClayElement(element: GroundElement | undefined): boolean {
-  return element === 'clay'
-}
-
-export function isIronOreElement(element: GroundElement | undefined): boolean {
-  return element === 'iron-ore'
-}
-
-/** 矿点元素：黏土 / 铁矿石 —— 和石头一样是障碍 */
-export function isDepositElement(element: GroundElement | undefined): boolean {
-  return isClayElement(element) || isIronOreElement(element)
-}
-
 export interface TileMap {
   /** 按坐标取这一格的数据；帧外返回 undefined */
   get(coord: TileCoord): TileInfo | undefined
@@ -69,7 +50,7 @@ export interface TileMap {
    */
   withoutElement(coord: TileCoord): TileMap
   /**
-   * 给这一格补上地面元素（补种长成的林子），交回一张新表。
+   * 给这一格补上地面元素，交回一张新表。
    * 已经有同样元素的格原样交回同一个对象。
    */
   withElement(coord: TileCoord, element: GroundElement): TileMap

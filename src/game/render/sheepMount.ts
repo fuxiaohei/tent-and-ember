@@ -35,7 +35,7 @@ export interface SheepMountOptions {
 }
 
 export interface MountedSheep {
-  /** 每帧喂现实秒：把当前动作的姿态写到关节上 */
+  /** 每帧喂场景秒：把当前动作的姿态写到关节上 */
   pose(seconds: number): void
   /** 换动作：摆姿表下一帧就换，不留上一套的残留 */
   setAction(action: SheepAction): void

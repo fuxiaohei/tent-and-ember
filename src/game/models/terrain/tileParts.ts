@@ -27,7 +27,7 @@ export function waterLevelOf(top: number): number {
   return top * (1 - WATER_CUT)
 }
 
-/** 素材页样张的水面高度 */
+/** 水面高度 */
 export const WATER_TOP_Y = waterLevelOf(TERRAIN_TOP_Y)
 
 /** 水面色：底色混一点深档、明度微抖，逐面一份，破大平面的死平 */
@@ -309,7 +309,7 @@ export function pushShoreBand(ctx: TileCtx, shore: readonly boolean[], top: numb
 
 /**
  * 浅水的石头碎石：两块石头冒头、几颗碎石落浅，坐在 `top` 对应的水面上。
- * 深水一块不放；素材页样张与游戏地表共用这一份摆法。
+ * 深水一块不放。
  */
 export function pushLakeStones(ctx: TileCtx, top = TERRAIN_TOP_Y): void {
   const y = waterLevelOf(top)
@@ -427,7 +427,7 @@ export function grassSpots(seed: number, count: number) {
   return spots(seed, count, 0.69, 0)
 }
 
-/** 三片叶从同一处朝外舒展，中心叶高、两侧叶低。样张与地图只差丛数。 */
+/** 三片叶从同一处朝外舒展，中心叶高、两侧叶低。 */
 export function grassBlades(seed: number, count: number, height: number) {
   const blades = []
   for (const [index, spot] of grassSpots(seed, Math.ceil(count / 3)).entries()) {
@@ -539,7 +539,6 @@ export function pushGravelDetail(ctx: TileCtx): void {
   }
 }
 
-/** 石板地的石面：中心一块 + 一圈 + 外圈小石板 + 缝里苔与碎石（样张「石板地」的整体配方） */
 /**
  * 石板地的石面：两三摊石板滩 —— 滩心大板当锚、滩边小板渐散，缝里苔与碎石。
  * 不摆同心花环（中心板 + 环 + 外环）：单格好看，铺开全是同一个图案。

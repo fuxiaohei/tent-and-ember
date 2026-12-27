@@ -4,6 +4,7 @@ import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { cloudCoverageOf } from '@src/game/core/weather'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
+import { shadowScaleOf } from '@src/game/render/cloudShadows'
 
 const rect = frameRect(GRID_FRAME)
 
@@ -31,10 +32,19 @@ describe('多云天气的云影', () => {
     expect(mean).toBeLessThan(0.7)
   })
 
+  it('覆盖面积倍率映射成影子边长倍率：开方', () => {
+    expect([0, 1, 2, 4].map((coverage) => shadowScaleOf(coverage))).toEqual([
+      0,
+      1,
+      Math.SQRT2,
+      2,
+    ])
+  })
+
   it('雨天与雪天的云影覆盖都比多云多两成', () => {
-    const cloudyScale = Math.sqrt(cloudCoverageOf('cloudy'))
+    const cloudyScale = shadowScaleOf(cloudCoverageOf('cloudy'))
     for (const weather of ['rain', 'snow'] as const) {
-      const scale = Math.sqrt(cloudCoverageOf(weather))
+      const scale = shadowScaleOf(cloudCoverageOf(weather))
       const samples = [20261113, 7, 42, 1, 99, 5].map((seed) => {
         const cloudy = coverage(seed, cloudyScale)
         return coverage(seed, scale) / cloudy

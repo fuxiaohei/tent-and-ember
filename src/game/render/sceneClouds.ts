@@ -2,7 +2,7 @@
  * 地图外的云海：贴着地图一圈密、越远越大的云团把背景铺满，
  * 地图边界就沉在云雾里。摆位纯数学、同种子同一片；几何在 `models/nature/cloudModel.ts`。
  *
- * 云盖住的树石不画（`hides`）：雾吃掉岸边的林子，比树从云里戳出来干净；
+ * 云盖住的树不画（`hides`）：雾吃掉岸边的林子，比树从云里戳出来干净；
  * 三档云各自慢慢漂（正弦游走，有界），远的幅度大、周期长，凑一点视差。
  */
 import {
@@ -61,7 +61,7 @@ export interface CloudLayerDeps {
 export interface CloudLayer {
   /** 昼夜色调乘在这上面 */
   readonly material: MeshBasicMaterial
-  /** 这一点在不在这片云底（云盖住的树石不画） */
+  /** 这一点在不在这片云底（云盖住的树不画） */
   hides(x: number, z: number): boolean
   /** 推进漂移；`scaledSeconds` 跟倍率（暂停就停）。返回这一帧动没动 */
   advance(scaledSeconds: number): boolean

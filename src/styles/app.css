@@ -434,23 +434,6 @@ button {
   bottom: calc(100% + 8px);
 }
 
-/* 紧凑态：按钮只放图标与箭头 */
-.dropdown-compact .dropdown-toggle {
-  width: 32px;
-  height: 26px;
-  justify-content: center;
-  gap: 2px;
-  padding: 0;
-  color: #71717a;
-}
-
-.dropdown-compact .dropdown-toggle:hover,
-.dropdown-compact .dropdown-toggle[aria-expanded='true'] {
-  border-color: transparent;
-  background: #f4f4f5;
-  color: #3f3f46;
-}
-
 /* 右下角地块信息卡：坐标 + 地形；只读卡片，点击它不会落到地图上 */
 .home_tile {
   position: absolute;

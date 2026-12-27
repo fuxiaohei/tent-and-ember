@@ -103,12 +103,6 @@ export const VARIANT_SALT = 0x9e3779b1
 /** 每棵树的木头量盐值：按 seed 与格子 / 序号定值，不进摆位的随机流 */
 export const WOOD_SALT = 0x51a7c3d2
 export const YOUNG_SHARE = 0.35
-/** 补种的随机流：按格子单独开一条，跟开局那批树互不干扰 */
-export const PLANTING_SALT = 0x6d2b79f5
-/** 补种长成密 / 疏林的掷骰盐：和摆位分开，换档不会挪树 */
-export const PLANTING_COVER_SALT = 0x3c6ef372
-/** 幼林整体缩放：素材页预览与游戏里的补种共用 */
-export const YOUNG_TREE_SCALE = 0.45
 
 /** 一棵树：世界坐标 + 表现参数 */
 export interface TreePlacement extends TileCoord {
@@ -319,35 +313,4 @@ function placeTreesOnTile(
   }
 
   return placements
-}
-
-/** 补种这一格长成什么覆盖：forest 按 FOREST_SPARSE 分密 / 疏，草地 / 草甸只长疏林 */
-export function plantingCoverOf(
-  coord: TileCoord,
-  terrain: Terrain,
-  seed: number,
-): TreeCover | undefined {
-  if (terrain === 'forest') {
-    const roll = hashUnit(mixSeed(seed, coord.col, coord.row, PLANTING_SALT), PLANTING_COVER_SALT)
-    return roll < FOREST_SPARSE ? 'sparse' : 'dense'
-  }
-  if (terrain === 'grass' || terrain === 'meadow') return 'sparse'
-  return undefined
-}
-
-/** 补种的一格树：走这一格自己的随机流，同一格永远同一片，跟开局那批树互不干扰 */
-export function plantedTreesAt(
-  coord: TileCoord,
-  cover: TreeCover,
-  seed: number,
-): readonly TreePlacement[] {
-  const cellSeed = mixSeed(seed, coord.col, coord.row, PLANTING_SALT)
-  return placeTreesOnTile(
-    coord,
-    cover,
-    seed,
-    mulberry32(cellSeed),
-    mulberry32(mixSeed(cellSeed, SWAY_SALT)),
-    mulberry32(mixSeed(cellSeed, VARIANT_SALT)),
-  )
 }

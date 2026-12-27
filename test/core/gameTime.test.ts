@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { DAY_GAME_SECONDS, START_GAME_SECONDS } from '@src/game/core/balance'
+import {
+  DAY_GAME_SECONDS,
+  GAME_SECONDS_PER_REAL_SECOND,
+  START_GAME_SECONDS,
+} from '@src/game/core/balance'
 import {
   advanceGameSeconds,
   calendarAt,
@@ -10,10 +14,10 @@ import {
 
 describe('游戏时间', () => {
   it('游戏时钟：按倍率推进并向下取到 10 分钟整点，跨天回绕', () => {
-    expect(advanceGameSeconds(0, 1, 1)).toBe(1200)
-    expect(advanceGameSeconds(0, 1, 2)).toBe(2400)
+    expect(advanceGameSeconds(0, 1, 1)).toBe(GAME_SECONDS_PER_REAL_SECOND)
+    expect(advanceGameSeconds(0, 1, 2)).toBe(GAME_SECONDS_PER_REAL_SECOND * 2)
     expect([sceneClockRateOf(0), sceneClockRateOf(1), sceneClockRateOf(2)]).toEqual([0, 2, 4])
-    expect(advanceGameSeconds(0, 0.5, 2)).toBe(1200)
+    expect(advanceGameSeconds(0, 0.5, 2)).toBe(GAME_SECONDS_PER_REAL_SECOND)
     expect(advanceGameSeconds(123, 0, 1)).toBe(123)
     expect(advanceGameSeconds(123, -1, 2)).toBe(123)
     expect(advanceGameSeconds(123, Number.NaN, 2)).toBe(123)

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { Mesh, MeshBasicMaterial, Scene } from 'three/webgpu'
+import { Scene } from 'three/webgpu'
 import { uniform } from 'three/tsl'
+import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { createPropLayer } from '@src/game/render/sceneProps'
-import { createSceneReveal } from '@src/game/render/reveal'
 import { createSceneTint, createSeasonBlend } from '@src/game/render/treeMaterial'
 import type { TreeItem } from '@src/game/models/types'
 
@@ -37,10 +37,23 @@ function rockAt(x: number): RockPlacement {
   }
 }
 
+function depositAt(x: number): DepositPlacement {
+  return {
+    kind: 'clay',
+    col: 0,
+    row: 0,
+    x,
+    z: 0,
+    scale: 1,
+    yaw: 0,
+    variant: 0,
+    amount: 10,
+  }
+}
+
 const layerOf = (
   scene: Scene,
   snow: () => { seed: number; year: number; level: number },
-  reveal?: ReturnType<typeof createSceneReveal>,
 ) =>
   createPropLayer({
     scene,
@@ -50,46 +63,42 @@ const layerOf = (
     seasonBlend: createSeasonBlend(),
     season: () => 'spring',
     snow,
-    ...(reveal === undefined ? {} : { reveal }),
   })
 
 describe('树石层', () => {
-  it('显形时石头先写深度、树后排，树不写深度挡不住石', () => {
+  it('世界矿点换一批时移除旧 Mesh 并重建，不抛错', () => {
     const scene = new Scene()
-    const layer = layerOf(scene, () => ({ seed: 7, year: 1, level: 0 }), createSceneReveal(() => -1))
-    layer.setTrees([treeAt(0)])
-    layer.setRocks([rockAt(0)])
-    const [tree, , rock] = scene.children as Mesh[]
-    const materialOf = (mesh: Mesh) => mesh.material as MeshBasicMaterial
-    expect({
-      rockTransparent: materialOf(rock!).transparent,
-      rockWritesDepth: materialOf(rock!).depthWrite,
-      rockBeforeTree: rock!.renderOrder < tree!.renderOrder,
-      treeLeavesDepthToRock: materialOf(tree!).depthWrite === false,
-    }).toEqual({
-      rockTransparent: true,
-      rockWritesDepth: true,
-      rockBeforeTree: true,
-      treeLeavesDepthToRock: true,
-    })
+    const layer = layerOf(scene, () => ({ seed: 7, year: 1, level: 0 }))
+
+    layer.setDeposits([depositAt(0)])
+    // 换一份：旧的 Mesh 要先从场景摘掉，再按新表重画
+    layer.setDeposits([depositAt(0.2)])
+    expect(scene.children).toHaveLength(2)
+
+    layer.setDeposits([])
+    expect(scene.children).toHaveLength(0)
     layer.dispose()
   })
 
   it('整片林子换一份时移除旧 Mesh 并重建，换季名单只留现役一批', () => {
     const scene = new Scene()
     const layer = layerOf(scene, () => ({ seed: 7, year: 1, level: 0 }))
+    const snapshot = (): { children: number; batches: number } => ({
+      children: scene.children.length,
+      batches: layer.treeBatches.length,
+    })
 
     layer.setTrees([treeAt(0), treeAt(2)])
-    expect(scene.children).toHaveLength(2)
-    expect(layer.treeBatches).toHaveLength(1)
-
+    const twoTrees = snapshot()
     layer.setTrees([treeAt(1)])
-    expect(scene.children).toHaveLength(2)
-    expect(layer.treeBatches).toHaveLength(1)
-
+    const oneTree = snapshot()
     layer.setTrees([])
-    expect(scene.children).toHaveLength(0)
-    expect(layer.treeBatches).toHaveLength(0)
+    expect({ twoTrees, oneTree, empty: snapshot() }).toEqual({
+      twoTrees: { children: 2, batches: 1 },
+      oneTree: { children: 2, batches: 1 },
+      empty: { children: 0, batches: 0 },
+    })
+    layer.dispose()
   })
 
   it('世界石头换一批时移除旧 Mesh 并重建，不抛错', () => {

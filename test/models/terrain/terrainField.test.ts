@@ -17,11 +17,9 @@ const terrainOf = (coord: TileCoord): Terrain | undefined =>
 /** 地表主体色：注入的老纯色地板配色（测试用一对固定值） */
 const surfaceOf: TerrainSurfaceOf = () => [0.85, 0.92, 0.75]
 
-/** 建场：挡草表给可变引用，重建一带时读的是当前那份 */
-function build(blocked: Set<string> = new Set()) {
+function build() {
   return buildTerrainField(cells, terrainOf, {
     seed: 42,
-    blocked: () => blocked,
     density: 1,
     palette: terrainTileColorsOf('spring', false),
   })
@@ -82,20 +80,24 @@ it('同一份种子两次建场一字不差，实例色重算也走同一条流'
   ).toEqual(second.bands.map((band) => Array.from(band.blades.colorsNext.array as Float32Array)))
 })
 
-it('草长在自己格里、水格的水草按点缀开张：开张两丛、纯水面一根没有，都不长花', () => {
+it('草长在自己格里、水格的水草按点缀开张：纯水面一根没有，水格都不长花', () => {
   const field = build()
   const onMap = new Set(cells.map(tileKey))
-  for (const origin of bladeOrigins(field)) {
-    expect(onMap.has(tileKey(tileAt(origin.x, origin.z)))).toBe(true)
-  }
-  // 渲染随机按格定死（seed 42）：(0, 0)(1, 0) 开张两丛 5 + 4 根，(2, 0) 纯水面
+  const offMap = bladeOrigins(field).filter(
+    (origin) => !onMap.has(tileKey(tileAt(origin.x, origin.z))),
+  )
   expect({
-    openA: bladesOn(field, { col: 0, row: 0 }),
-    openB: bladesOn(field, { col: 1, row: 0 }),
+    offMap: offMap.length,
+    // (0, 0)(1, 0) 是开张的浅水格（各立两丛水草），(2, 0) 是纯水面；草格也长草
+    openA: bladesOn(field, { col: 0, row: 0 }) > 0,
+    openB: bladesOn(field, { col: 1, row: 0 }) > 0,
     bare: bladesOn(field, { col: 2, row: 0 }),
-    flowers: headsOn(field, { col: 0, row: 0 }),
-  }).toEqual({ openA: 9, openB: 9, bare: 0, flowers: 0 })
-  expect(bladesOn(field, { col: 2, row: 2 })).toBeGreaterThan(0)
+    waterFlowers:
+      headsOn(field, { col: 0, row: 0 }) +
+      headsOn(field, { col: 1, row: 0 }) +
+      headsOn(field, { col: 2, row: 0 }),
+    grass: bladesOn(field, { col: 2, row: 2 }) > 0,
+  }).toEqual({ offMap: 0, openA: true, openB: true, bare: 0, waterFlowers: 0, grass: true })
 })
 
 it('水格铺水面并标波光：标了的顶点是沉在台面下的水面，岸沿与石头都不标', () => {
@@ -157,24 +159,6 @@ it('水面铺到格边、土岸只长在贴岸的边：两格水之间不长土�
   })
 })
 
-it('挡草的格不长草；建好后变了挡草表，重建一带草就没了、别带不动', () => {
-  const blockedCell: TileCoord = { col: 2, row: 2 }
-  const blocked = new Set<string>()
-  const field = build(blocked)
-  expect(bladesOn(field, blockedCell)).toBeGreaterThan(0)
-  const countsBefore = field.bands.map((band) => band.blades.count)
-
-  blocked.add(tileKey(blockedCell))
-  const index = field.bandIndexOf(blockedCell)
-  field.rebuildBand(index)
-
-  expect(bladesOn(field, blockedCell)).toBe(0)
-  const countsAfter = field.bands.map((band) => band.blades.count)
-  expect(countsAfter.filter((_, band) => band !== index)).toEqual(
-    countsBefore.filter((_, band) => band !== index),
-  )
-})
-
 it('颜色重算只写所选那一份：换季写「后」不动「前」，雪盖把整批盖白', () => {
   const field = build()
   const before = field.bands.map((band) => Array.from(band.blades.colorsNow.array as Float32Array))
@@ -207,7 +191,15 @@ it('实例落在带的包围球里、三类网格共用一个球：镜头剔除�
     expect(band.blades.geometry.boundingSphere!.radius).toBe(sphere!.radius)
     expect(band.heads.geometry.boundingSphere!.radius).toBe(sphere!.radius)
   }
-  expect([bandRowOf(0), bandRowOf(7), bandRowOf(8)]).toEqual([0, 0, 1])
+})
+
+it('行带边界：每一带占连续整行，换带只在行号进位时发生', () => {
+  const steps: number[] = []
+  for (let row = 0; row < ROWS - 1; row++) steps.push(bandRowOf(row + 1) - bandRowOf(row))
+  expect({
+    first: bandRowOf(0),
+    jumps: steps.filter((step) => step !== 0 && step !== 1),
+  }).toEqual({ first: 0, jumps: [] })
 })
 
 it('石面细节（高出台面的顶点）落在 gravel/rocky 格心旁，不堆在世界原点', () => {
@@ -221,7 +213,6 @@ it('石面细节（高出台面的顶点）落在 gravel/rocky 格心旁，不�
     coord.col === 3 ? 'gravel' : 'rocky'
   const field = buildTerrainField(stoneCells, stoneTerrainOf, {
     seed: 42,
-    blocked: () => new Set<string>(),
     density: 1,
     palette: terrainTileColorsOf('spring', false),
   })

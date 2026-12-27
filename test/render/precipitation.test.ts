@@ -32,4 +32,14 @@ describe('降水回绕', () => {
     }
     rain.dispose()
   })
+
+  it('空 cells 没有降水：不抛错、线段是空的、每一帧都不算「动了」', () => {
+    const rain = createPrecipitation({ cells: [], seed: 1, kind: 'rain' })
+    rain.setVisible(true)
+    const moved = rain.advance(1, 0.25)
+    const line = rain.group.children[0] as LineSegments
+    const vertices = line.geometry.getAttribute('position').count
+    rain.dispose()
+    expect({ moved, vertices }).toEqual({ moved: false, vertices: 0 })
+  })
 })

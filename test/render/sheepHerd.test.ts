@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
-import { tileAt, tileKey } from '@src/game/core/hex/coords'
+import { tileAt, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import type { SheepPen } from '@src/game/core/hex/sheepPen'
 import type { SheepAction } from '@src/game/core/sheepAction'
 import { createSheepHerd } from '@src/game/render/sheepHerd'
 
@@ -8,6 +9,15 @@ const SEED = 20261113
 
 /** 一张大图上两个扩大环各一个圈，都拿来跑 */
 const pensOf = () => buildGrandLand({ seed: SEED }).pens
+
+/** 手拼一个圈：格子不连通时走位要退回本格 */
+const penOf = (cells: readonly TileCoord[]): SheepPen => ({
+  cells,
+  center: cells[0]!,
+  fenceEdges: [],
+  treeEdges: [],
+  sheep: cells.map((cell, index) => ({ seed: 100 + index, cell })),
+})
 
 describe('羊群走位', () => {
   it('两个扩大环的圈里，白天每只羊都换格走路也吃草，任何一帧都不出圈', () => {
@@ -91,5 +101,38 @@ describe('羊群走位', () => {
       movedAfterWake: true,
       outside: 0,
     })
+  })
+
+  it('单格羊圈的羊不出格；advance(0 / 负 / NaN) 不动也不抛', () => {
+    const cell: TileCoord = { col: 2, row: 2 }
+    const herd = createSheepHerd(penOf([cell]))
+    const before = herd.poses().map((pose) => ({ x: pose.x, z: pose.z }))
+    const idle = [herd.advance(0, true), herd.advance(-1, true), herd.advance(Number.NaN, true)]
+    const after = herd.poses().map((pose) => ({ x: pose.x, z: pose.z }))
+    let outside = 0
+    for (let step = 0; step < 200; step++) {
+      herd.advance(0.1, true)
+      for (const pose of herd.poses()) {
+        if (tileKey(tileAt(pose.x, pose.z)) !== tileKey(cell)) outside++
+      }
+    }
+    expect({
+      idleMoved: idle.some(Boolean),
+      sameSpot: before.every(
+        (spot, index) => spot.x === after[index]!.x && spot.z === after[index]!.z,
+      ),
+      outside,
+    }).toEqual({ idleMoved: false, sameSpot: true, outside: 0 })
+  })
+
+  it('圈里走不到的格：到不了就留在本格，不跑到格缝里', () => {
+    const a: TileCoord = { col: 0, row: 0 }
+    const b: TileCoord = { col: 5, row: 5 }
+    const herd = createSheepHerd(penOf([a, b]))
+    for (let step = 0; step < 300; step++) herd.advance(0.1, true)
+    expect(herd.poses().map((pose) => tileKey(tileAt(pose.x, pose.z)))).toEqual([
+      tileKey(a),
+      tileKey(b),
+    ])
   })
 })

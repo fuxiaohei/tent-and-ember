@@ -3,12 +3,13 @@
  *
  * 一次算完整图，露出多少由扩大档位（`core/hex/expand.ts`）决定。
  * 地形**按区合成**：起始窗与每个扩大环各自长一份「一小张图」的湖 / 林 / 石，
- * 不是把一张大图线性摊开 —— 每露出一块，资源都等价于一张地图。
+ * 不是把一张大图线性摊开。挖湖守「整块地要连通」，环带区窄，可能整区没有湖。
  * 矿点只在扩大环（起始窗外圈起）：每环一片黏土贴湖岸、一片铁借石滩 —— 扩大就有。
  * 羊圈同理：只在扩大环，每环一个，起始窗不放。
  */
 import { TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
 import { inFrame, localKey, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
+import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import type { TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
@@ -88,7 +89,7 @@ export function buildGrandLand(options: GrandLandOptions): GrandLand {
   const composed: { tiles: readonly TerrainTile[]; seed: number }[] = []
   regions.forEach((region, index) => {
     const seed = options.seed + index
-    const regionTerrain = buildTerrain(frame, region, seed, TERRAIN_PROFILES.small[terrainKind])
+    const regionTerrain = buildTerrain(frame, region, seed, TERRAIN_PROFILES[DEFAULT_MAP_SIZE][terrainKind])
     for (const tile of regionTerrain.tiles) tilesByKey.set(keyOf(tile), tile)
     composed.push({ tiles: regionTerrain.tiles, seed })
   })
@@ -99,30 +100,27 @@ export function buildGrandLand(options: GrandLandOptions): GrandLand {
     terrainAt: (col, row) =>
       inFrame(frame, col, row) ? byKey.get(localKey(frame, col, row)) : undefined,
   }
+  /** 区的地形视图：区里的格，查地形走全图 */
+  const viewOf = (tiles: readonly TerrainTile[]): TerrainMap => ({
+    tiles,
+    terrainAt: terrain.terrainAt,
+  })
 
-  // 覆盖按区摇：每区自己的林相
+  // 覆盖按区摇：每区自己的林相，汇进一张全局覆盖表
   const covers = new Map<string, TreeCover>()
-  const regionCovers = composed.map((each) => {
-    const regionTerrain: TerrainMap = { tiles: each.tiles, terrainAt: terrain.terrainAt }
-    const regionCover = buildCovers(regionTerrain, each.seed)
-    for (const [key, cover] of regionCover) covers.set(key, cover)
-    return regionCover
+  composed.forEach((each) => {
+    for (const [key, cover] of buildCovers(viewOf(each.tiles), each.seed)) covers.set(key, cover)
   })
 
   // 矿点只在扩大环：每环一片黏土 + 一片铁，起始窗不放（矿是扩出来的资源）
   const deposits: DepositPlacement[] = []
   for (let index = 1; index < regions.length; index++) {
-    const region = regions[index]!
-    const forbidden = new Set<number>()
-    for (const key of grid.inside) if (!region.has(key)) forbidden.add(key)
     deposits.push(
       ...buildDeposits({
         frame,
-        size: 'small',
         terrain,
         covers,
-        land: region,
-        forbidden,
+        land: regions[index]!,
         seed: composed[index]!.seed,
       }),
     )
@@ -131,13 +129,7 @@ export function buildGrandLand(options: GrandLandOptions): GrandLand {
   // 矿点盖掉的格清树、清石头；矿点本身走地面元素
   const depositKeys = new Set(deposits.map((deposit) => tileKey(deposit)))
   for (const key of [...covers.keys()]) if (depositKeys.has(key)) covers.delete(key)
-  for (const regionCover of regionCovers) {
-    for (const key of [...regionCover.keys()]) if (depositKeys.has(key)) regionCover.delete(key)
-  }
-  const trees = composed.flatMap((each, index) => {
-    const regionTerrain: TerrainMap = { tiles: each.tiles, terrainAt: terrain.terrainAt }
-    return buildTrees(regionTerrain, each.seed, regionCovers[index]!)
-  })
+  const trees = composed.flatMap((each) => buildTrees(viewOf(each.tiles), each.seed, covers))
   const rocks = buildRocks(terrain, options.seed).filter(
     (rock) => !depositKeys.has(tileKey(rock)),
   )

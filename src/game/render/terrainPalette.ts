@@ -1,7 +1,6 @@
 /**
  * 地形配色：基础色（`core/hex/terrainColors`）之外的斑驳档与季节变换。
  *
- * 绿阶与湖取自 cozy-isles 的春季地面色板；石头改成更中性的冷灰，和暖绿地面分开。
  * 顶点色按线性工作空间提交（sRGB 十六进制先走 `Color` 转一次），
  * 直接塞 sRGB 值会被当成线性值，再编码输出就整片发白。
  *
@@ -62,7 +61,7 @@ function rgbOf(hex: string): readonly [number, number, number] {
   return rgb
 }
 
-/** 地面微噪：同一地形色按格哈希 ±2% 明度抖动，破大平面的死平（地图与素材页共用） */
+/** 地面微噪：同一地形色按格哈希 ±2% 明度抖动，破大平面的死平 */
 export function groundJitter(col: number, row: number, seed: number): number {
   return 1 + (hash2(col + 7, row + 13, seed ^ 0x5bd1e995) - 0.5) * 0.04
 }

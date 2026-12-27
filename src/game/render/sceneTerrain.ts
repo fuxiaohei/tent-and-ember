@@ -3,12 +3,11 @@
  *
  * 细节分三类网格：地表（表面材质：换季淡变 + 昼夜色调 + 水面波光）、草叶 / 花头（实例材质：吃风）。
  * 镜头 LOD 是两道：缩放低于阈值整层收起（露出底下的平色填色），转镜头按带的包围球剔除。
- * 换季 / 积雪走「当前 / 换之后」两份颜色淡变，与地面 / 树同一条 settle 接；
- * 建筑 / 田地的格不撒草（`setBlocked`），变了只重建受影响的带。
+ * 换季 / 积雪走「当前 / 换之后」两份颜色淡变，与地面 / 树同一条 settle 接。
  */
 import { InstancedMesh, Mesh, type Node, type Scene } from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import type { TileCoord } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { SeasonKind } from '@src/game/core/season'
@@ -62,8 +61,6 @@ export interface TerrainLayer {
   setEnabled(enabled: boolean): void
   /** 细节在不在显示：`advance` 要不要推时钟 */
   readonly visible: boolean
-  /** 挡草的格（建筑 / 田地）：变了只重建受影响的带 */
-  setBlocked(blocked: ReadonlySet<string>): void
   /** 换季：写「换之后」那份色，淡变走共享的 `seasonBlend` */
   recolorNext(season: SeasonKind): void
   /** 直切重上色（积雪逐小时变）：两份一起写当前色 */
@@ -74,9 +71,19 @@ export interface TerrainLayer {
 }
 
 /** 两份颜色数组：淡完把「后」按进度落成「前」 */
-interface ColorPair {
+export interface ColorPair {
   readonly array: ArrayLike<number>
-  needsUpdate: boolean
+  set needsUpdate(value: boolean)
+}
+
+/** 逐项把 `now` 往 `next` 混 `t`（t = 1 就是整份换过去），改完标脏重传 */
+export function settlePair(now: ColorPair, next: ColorPair, t: number): void {
+  const a = now.array as Float32Array
+  const b = next.array as Float32Array
+  for (let index = 0; index < a.length; index++) {
+    a[index] += (b[index]! - a[index]!) * t
+  }
+  now.needsUpdate = true
 }
 
 export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
@@ -91,9 +98,7 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
   surfaceMaterial.forceSinglePass = true
   const bladeMaterial = createBladeMaterial(sceneTime, sceneTint, seasonBlend, grow)
 
-  /** 挡草的格：`buildTerrainField` 拿取值函数读它，重建一带时读的都是当前这份 */
-  let blocked: ReadonlySet<string> = new Set()
-  /** 当前 / 换之后的季与雪量：重建一带后按它们补色 */
+  /** 当前 / 换之后的季与雪量 */
   let shownSeason: SeasonKind = 'spring'
   let nextSeason: SeasonKind = shownSeason
   let shownSnow = 0
@@ -102,7 +107,6 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
     (coord) => tiles.get(coord)?.terrain,
     {
       seed: grid.seed,
-      blocked: () => blocked,
       density: FIELD_DENSITY,
       palette: terrainTileColorsOf(shownSeason, false),
     },
@@ -216,23 +220,6 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
     get visible(): boolean {
       return visible
     },
-    setBlocked(next: ReadonlySet<string>): void {
-      // 前后差集里有格才动：换的只是它所在的那一带，其余不重建
-      const affected = new Set<number>()
-      for (const key of next) if (!blocked.has(key)) affected.add(bandOfKey(key))
-      for (const key of blocked) if (!next.has(key)) affected.add(bandOfKey(key))
-      if (affected.size === 0) return
-      blocked = next
-      for (const index of affected) {
-        if (index < 0 || index >= meshes.length) continue
-        unmountBand(meshes[index]!)
-        meshes[index] = mountBand(field.rebuildBand(index))
-      }
-      // 新带的颜色是占位色：两份各按当前 / 换之后的季与雪量补上
-      field.recolor('now', terrainTileColorsOf(shownSeason, false), shownSnow, surfaceOf(shownSeason))
-      field.recolor('next', terrainTileColorsOf(nextSeason, false), shownSnow, surfaceOf(nextSeason))
-      applyBloom(nextSeason)
-    },
     recolorNext(season: SeasonKind): void {
       nextSeason = season
       field.recolor('next', terrainTileColorsOf(season, false), shownSnow, surfaceOf(season))
@@ -248,21 +235,14 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
       applyBloom(season)
     },
     settle(t: number): void {
-      const settlePair = (now: ColorPair, next: ColorPair): void => {
-        const a = now.array as Float32Array
-        const b = next.array as Float32Array
-        for (let index = 0; index < a.length; index++) {
-          a[index] += (b[index]! - a[index]!) * t
-        }
-        now.needsUpdate = true
-      }
       for (const band of field.bands) {
         settlePair(
-          band.geometry.getAttribute('color') as unknown as ColorPair,
-          band.geometry.getAttribute('colorNext') as unknown as ColorPair,
+          band.geometry.getAttribute('color')!,
+          band.geometry.getAttribute('colorNext')!,
+          t,
         )
-        settlePair(band.blades.colorsNow, band.blades.colorsNext)
-        settlePair(band.heads.colorsNow, band.heads.colorsNext)
+        settlePair(band.blades.colorsNow, band.blades.colorsNext, t)
+        settlePair(band.heads.colorsNow, band.heads.colorsNext, t)
       }
       if (t >= 1) shownSeason = nextSeason
     },
@@ -278,21 +258,4 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
       bladeMaterial.dispose()
     },
   }
-
-  /** 键（`col,row`）落在哪一带：`setBlocked` 按它找要重建的带 */
-  function bandOfKey(key: string): number {
-    const [col, row] = key.split(',').map(Number)
-    return field.bandIndexOf({ col: col!, row: row! })
-  }
-}
-
-/** 挡草的格：建筑 / 田地占的格 */
-export function blockedKeysOf(
-  sites: readonly { readonly coord: TileCoord }[],
-  fields: readonly { readonly coord: TileCoord }[],
-): ReadonlySet<string> {
-  const keys = new Set<string>()
-  for (const site of sites) keys.add(tileKey(site.coord))
-  for (const field of fields) keys.add(tileKey(field.coord))
-  return keys
 }

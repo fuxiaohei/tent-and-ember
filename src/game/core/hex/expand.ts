@@ -5,12 +5,13 @@
  * 没露出的格盖在雾里（`render/sceneFog.ts`），扩大的时候这圈雾散开。
  */
 import { localKey, type TileFrame } from '@src/game/core/hex/coords'
+import { DEFAULT_MAP_SIZE, MAP_SIZES, globalFrameOf } from '@src/game/core/hex/mapSize'
 
 /** 三档窗口：起始 / 扩一次 / 扩两次（整图） */
 export const EXPAND_TIERS: readonly TileFrame[] = [
-  { cols: 24, rows: 30 },
+  MAP_SIZES.small,
   { cols: 36, rows: 45 },
-  { cols: 48, rows: 60 },
+  globalFrameOf(DEFAULT_MAP_SIZE),
 ]
 
 /** 整图帧 = 最大档 */

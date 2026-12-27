@@ -6,7 +6,7 @@ import { strings } from '@src/strings'
 import type { DropdownOption } from '@src/ui/Dropdown'
 import { WEATHER_ICONS } from '@src/ui/weatherIcon'
 
-/** 每次调用现取文案：模块顶层读一次会钉在加载时的语种，切换后不跟着换 */
+/** 各天气的选项表：图标 + 当前语种的文案 */
 export function weatherOptions(): readonly DropdownOption<Weather>[] {
   return WEATHERS.map((value) => ({
     value,

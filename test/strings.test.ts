@@ -1,17 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { readPref } from '@src/pages/home/homePrefs'
 import { setLang, strings } from '@src/strings'
 import { en } from '@src/strings/en'
 import { defaultLang, parseLang } from '@src/strings/lang'
 import { zhCN } from '@src/strings/zh-CN'
-import {
-  clockValue,
-  countValue,
-  fpsValue,
-  inventoryValue,
-  speedValue,
-  triangleValue,
-  zoomValue,
-} from '@src/strings/format'
+import { clockValue, countValue, fpsValue, triangleValue } from '@src/strings/format'
 import { seasonOptions } from '@src/ui/seasonOptions'
 import { weatherOptions } from '@src/ui/weatherOptions'
 
@@ -34,21 +27,15 @@ describe('读数格式', () => {
     expect(triangleValue(1_000_000_000)).toBe('1.0B')
   })
 
-  it('时钟补零到两位、倍率与缩放带 ×，库存是「现值/容量」', () => {
+  it('时钟补零到两位，FPS 进位取整，统计没就绪是 "--"', () => {
     expect({
       clock: [clockValue(8, 0), clockValue(23, 50)],
-      speed: [speedValue(1), speedValue(2)],
-      zoom: zoomValue(1),
       fps: [fpsValue(undefined), fpsValue(59.6)],
       count: [countValue(undefined), countValue(1234)],
-      inventory: inventoryValue(12, 100),
     }).toEqual({
       clock: ['08:00', '23:50'],
-      speed: ['1×', '2×'],
-      zoom: '1.0×',
       fps: ['--', '60'],
       count: ['--', '1,234'],
-      inventory: '12/100',
     })
   })
 })
@@ -76,8 +63,11 @@ describe('语种', () => {
     ]).toEqual(['zh-CN', 'zh-CN', 'zh-CN', 'en', 'en', 'en'])
   })
 
-  it('中文字典里没有空文案，两份字典的键树一致', () => {
-    expect(emptyLeaves(zhCN)).toEqual([])
+  it('en / zh 都没有空文案', () => {
+    expect({ en: emptyLeaves(en), zh: emptyLeaves(zhCN) }).toEqual({ en: [], zh: [] })
+  })
+
+  it('两份字典的键树一致', () => {
     const keysOf = (node: unknown, path = ''): string[] =>
       typeof node === 'function' || typeof node !== 'object' || node === null
         ? [path]
@@ -111,5 +101,27 @@ describe('语种', () => {
       seasonOptions: ['Spring', 'Summer', 'Autumn', 'Winter'],
       weatherOptions: ['Sunny', 'Cloudy', 'Rain', 'Snow'],
     })
+  })
+})
+
+describe('开关偏好', () => {
+  /** 存的原始值塞进假 localStorage，读完就还原 */
+  const readWith = (raw: string | null, fallback: boolean): boolean => {
+    vi.stubGlobal('localStorage', { getItem: () => raw, setItem: () => undefined })
+    try {
+      return readPref('day-night', fallback)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }
+
+  it('on / off 照读，缺省与坏值都用 fallback', () => {
+    expect([
+      readWith('on', false),
+      readWith('off', true),
+      readWith('oops', true),
+      readWith('oops', false),
+      readWith(null, true),
+    ]).toEqual([true, false, true, false, true])
   })
 })

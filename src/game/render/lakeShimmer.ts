@@ -8,7 +8,7 @@
  *
  * 深水（`deeplake`）不参与翻色：频率设成 0，shader 里再用 `step` 把整格翻色关掉。
  *
- * 相位取样沿用 cozy-isles 的偏移（`col+1, row+1`）：换公式等于换掉所有湖面的相位。
+ * 相位取样是 `col+1, row+1` 的偏移：换公式等于换掉所有湖面的相位。
  */
 import type { TileCoord } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES } from '@src/game/core/hex/grid'

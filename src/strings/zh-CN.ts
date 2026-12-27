@@ -3,12 +3,14 @@
  *
  * 口径：全角标点；句子里的数字 / 英文前后留一个空格，读数与单位贴着写（`第2/5天`）；地名不翻。
  */
+import { GAME_SECONDS_PER_REAL_SECOND } from '@src/game/core/balance'
 import type { Strings } from '@src/strings/en'
 import {
   clockValue,
   countValue,
   fpsValue,
   inventoryValue,
+  speedValue,
   triangleValue,
   zoomValue,
 } from '@src/strings/format'
@@ -21,7 +23,7 @@ export const zhCN = {
     rotate: '旋转',
     reset: '复位视角',
     zoom: '缩放',
-    zoomHint: '缩放（滚轮，0.5×–3×）',
+    zoomHint: (min: number, max: number) => `缩放（滚轮，${zoomValue(min)}–${zoomValue(max)}）`,
     zoomValue,
     photo: '保存照片',
     expand: '扩大地图',
@@ -56,7 +58,7 @@ export const zhCN = {
     label: '时间控制',
     mapName: '地图名',
     mapNameAria: (value: string) => `地图名 ${value}`,
-    clock: '游戏时间 —— 1 秒 = 10 分钟',
+    clock: `游戏时间 —— 1 秒 = ${GAME_SECONDS_PER_REAL_SECOND / 60} 分钟`,
     clockAria: (value: string) => `游戏时间 ${value}`,
     clockValue,
     calendar: '日历',
@@ -66,12 +68,12 @@ export const zhCN = {
       `${season} 第${day}/${daysPerSeason}天 · 第${year}年`,
     pause: '暂停',
     resume: '继续',
-    speed: (value: number) => `速度 ${value}×`,
+    speedValue,
+    speed: (value: number) => `速度 ${speedValue(value)}`,
   },
 
   /** 资源名：木头 / 石头 / 鱼 */
   resources: {
-    label: '资源',
     name: {
       wood: '木头',
       stone: '石头',
@@ -119,7 +121,6 @@ export const zhCN = {
     dayNight: '日夜交替',
     terrainSurface: '地表',
     edgePan: '贴边滚动',
-    close: '关闭',
   },
 
   /** 语种下拉 */

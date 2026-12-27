@@ -32,7 +32,7 @@ export function buildSkinGeometry(
     const cached = offsets.get(name)
     if (cached !== undefined) return cached
     const at = boneIndex.get(name)
-    if (at === undefined) throw new Error(`unknown skin bone: ${name}`)
+    if (at === undefined) throw new Error(`skin 骨头 "${name}" 不在 bones 列表里`)
     const bone = bones[at]!
     const parent = bone.parent === null ? ([0, 0, 0] as const) : bindOffset(bone.parent)
     const offset: Vec3 = [
@@ -53,6 +53,9 @@ export function buildSkinGeometry(
     const index = boneIndex.get(part.bone)!
     const position = part.geometry.getAttribute('position')
     const color = part.geometry.getAttribute('color')
+    if (position === undefined || color === undefined) {
+      throw new Error(`skin 部件 "${part.bone}" 的几何缺 position / color 顶点属性`)
+    }
     for (let vertex = 0; vertex < position.count; vertex++) {
       positions.push(
         position.getX(vertex) + offset[0],

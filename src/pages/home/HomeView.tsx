@@ -4,10 +4,10 @@
  */
 import { Show, createSignal, onCleanup, onMount } from 'solid-js'
 import type { GameSpeed } from '@src/game/core/gameTime'
-import { isFrozenTile, type SeasonKind } from '@src/game/core/season'
-import { MAX_TIER } from '@src/game/core/hex/expand'
+import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 import {
+  MAX_TIER,
   createLiteDriver,
   type CameraMode,
   type LiteEvent,
@@ -32,42 +32,35 @@ function photoStamp(now: Date): string {
 
 export function HomeView() {
   let canvasHost!: HTMLDivElement
-  const [failure, setFailure] = createSignal<string | null>(null)
-  const [toast, setToast] = createSignal<string | null>(null)
-  const [mode, setMode] = createSignal<CameraMode>('pan')
-  /** 开关偏好：日夜开、地形素材开、贴边滚屏关、FPS 关 */
-  const [dayNightOn, setDayNightOn] = createSignal(readPref(PREFS.dayNight, true))
-  const [terrainSurfaceOn, setTerrainSurfaceOn] = createSignal(readPref(PREFS.terrainSurface, true))
-  const [edgePanOn, setEdgePanOn] = createSignal(readPref(PREFS.edgePan, false))
+  /** 提示的文案键：文案在 JSX 里查字典，切语种跟着换 */
+  const [failure, setFailure] = createSignal<'unsupported' | null>(null)
+  const [toast, setToast] = createSignal<'photoFailed' | null>(null)
   const [showFps, setShowFps] = createSignal(readPref(PREFS.showFps, false))
   let toastTimer = 0
 
-  /** 三个开关只在场景就绪后才生效：就绪前设了驱动层也传不到场景，就绪时统一补一遍 */
+  /** 开关偏好落进驱动层：场景没起来时驱动层先存着，就绪照现值落进场景 */
   function applyToggles(): void {
-    driver.setDayNight(dayNightOn())
-    driver.setTerrainSurface(terrainSurfaceOn())
-    driver.setEdgePan(edgePanOn())
+    driver.setDayNight(readPref(PREFS.dayNight, true))
+    driver.setTerrainSurface(readPref(PREFS.terrainSurface, true))
+    driver.setEdgePan(readPref(PREFS.edgePan, false))
   }
 
   function handleEvent(event: LiteEvent): void {
     if (event.type === 'scene-failed') {
-      setFailure(strings.render.unsupported)
+      setFailure('unsupported')
       return
     }
-    if (event.type === 'scene-ready') {
-      applyToggles()
-      return
-    }
-    // state-changed：读数变了，重读一份现状刷新界面
+    // scene-ready / state-changed：现状可能变过，重读一份刷新界面
     setView(driver.view())
   }
 
   const driver = createLiteDriver({ onEvent: handleEvent })
-  /** 这一帧的现状：时刻 / 季节 / 天气 / 镜头 / 选中格 */
+  /** 这一帧的现状：时刻 / 日历 / 天气 / 镜头 / 开关 / 选中格 */
   const [view, setView] = createSignal<LiteView>(driver.view())
+  applyToggles()
 
-  const showToast = (text: string): void => {
-    setToast(text)
+  const showToast = (key: 'photoFailed'): void => {
+    setToast(key)
     window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => setToast(null), 2000)
   }
@@ -76,7 +69,7 @@ export function HomeView() {
   const takePhoto = async (): Promise<void> => {
     const blob = await driver.capturePhoto()
     if (blob === null) {
-      showToast(strings.toolbar.photoFailed)
+      showToast('photoFailed')
       return
     }
     const url = URL.createObjectURL(blob)
@@ -84,13 +77,11 @@ export function HomeView() {
     link.href = url
     link.download = `tiny-town-lite-${photoStamp(new Date())}.png`
     link.click()
-    URL.revokeObjectURL(url)
+    // revoke 延后一拍：下载启动前回收会取消下载
+    window.setTimeout(() => URL.revokeObjectURL(url))
   }
 
-  const pickMode = (next: CameraMode): void => {
-    setMode(next)
-    driver.setCameraMode(next)
-  }
+  const pickMode = (next: CameraMode): void => driver.setCameraMode(next)
 
   const pickSpeed = (next: GameSpeed): void => driver.setSpeed(next)
 
@@ -99,22 +90,19 @@ export function HomeView() {
   const pickWeather = (next: Weather): void => driver.setWeather(next)
 
   const toggleDayNight = (): void => {
-    const on = !dayNightOn()
-    setDayNightOn(on)
+    const on = !view().dayNight
     writePref(PREFS.dayNight, on)
     driver.setDayNight(on)
   }
 
   const toggleTerrainSurface = (): void => {
-    const on = !terrainSurfaceOn()
-    setTerrainSurfaceOn(on)
+    const on = !view().terrainSurface
     writePref(PREFS.terrainSurface, on)
     driver.setTerrainSurface(on)
   }
 
   const toggleEdgePan = (): void => {
-    const on = !edgePanOn()
-    setEdgePanOn(on)
+    const on = !view().edgePan
     writePref(PREFS.edgePan, on)
     driver.setEdgePan(on)
   }
@@ -136,20 +124,27 @@ export function HomeView() {
     <div class="home">
       {/* 场景的画布挂这里 */}
       <div class="home_canvas" ref={canvasHost} />
-      <Show when={failure() === null} fallback={<p class="home_message">{failure()}</p>}>
+      <Show
+        when={failure() === null}
+        fallback={
+          <p class="home_message">
+            <Show when={failure()}>{(key) => strings.render[key()]}</Show>
+          </p>
+        }
+      >
         <SettingsPanel
-          dayNightOn={dayNightOn()}
+          dayNightOn={view().dayNight}
           onToggleDayNight={toggleDayNight}
-          terrainSurfaceOn={terrainSurfaceOn()}
+          terrainSurfaceOn={view().terrainSurface}
           onToggleTerrainSurface={toggleTerrainSurface}
-          edgePanOn={edgePanOn()}
+          edgePanOn={view().edgePan}
           onToggleEdgePan={toggleEdgePan}
           showFps={showFps()}
           onToggleFps={toggleShowFps}
           tier={view().tier}
           maxTier={MAX_TIER}
           onExpand={() => driver.expand()}
-          season={view().season}
+          season={view().calendar.season}
           onPickSeason={pickSeason}
           weather={view().weather}
           onPickWeather={pickWeather}
@@ -167,7 +162,7 @@ export function HomeView() {
           </Show>
         </div>
         <HomeToolbar
-          mode={mode()}
+          mode={view().camera}
           zoom={view().zoom}
           speed={view().speed}
           onPickMode={pickMode}
@@ -179,18 +174,16 @@ export function HomeView() {
         {/* 右下角地块信息卡 */}
         <Show when={view().tile}>
           {(tile) => (
-            <TileInfoCard
-              {...tile()}
-              frozen={isFrozenTile(tile().terrain, view().season)}
-              onCenter={() => driver.centerOn(tile().coord)}
-            />
+            <TileInfoCard {...tile()} onCenter={() => driver.centerOn(tile().coord)} />
           )}
         </Show>
       </Show>
       <Show when={toast()}>
-        <div class="home_toast" role="status">
-          {toast()}
-        </div>
+        {(key) => (
+          <div class="home_toast" role="status">
+            {strings.toolbar[key()]}
+          </div>
+        )}
       </Show>
     </div>
   )

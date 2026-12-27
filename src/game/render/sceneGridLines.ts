@@ -8,13 +8,11 @@ import {
   Color,
   Float32BufferAttribute,
   LineBasicMaterial,
-  LineBasicNodeMaterial,
   LineSegments,
   type Scene,
 } from 'three/webgpu'
 import { HEX_CORNERS, HEX_SIZE, type HexPoint } from '@src/game/core/hex/coords'
 import { LINE_LAYER_Y } from '@src/game/models/layers'
-import type { SceneReveal } from '@src/game/render/reveal'
 
 /** 内部网格线（zinc-200） */
 const GRID_LINE = '#e4e4e7'
@@ -30,13 +28,10 @@ export interface GridLinesDeps {
     readonly inner: readonly number[]
     readonly boundary: readonly number[]
   }
-  /** 逐格显形：给了就给线挂显形序、透明度走淡入 —— 线跟着自己那格的 alpha 走 */
-  readonly reveal?: SceneReveal
 }
 
-export function createGridLines({ scene, segments, reveal }: GridLinesDeps) {
-  type AnyLineMaterial = LineBasicMaterial | LineBasicNodeMaterial
-  const addLines = (lines: readonly number[], material: AnyLineMaterial): LineSegments => {
+export function createGridLines({ scene, segments }: GridLinesDeps) {
+  const addLines = (lines: readonly number[], material: LineBasicMaterial): LineSegments => {
     const positions: number[] = []
     for (let index = 0; index < lines.length; index += 4) {
       positions.push(
@@ -60,19 +55,10 @@ export function createGridLines({ scene, segments, reveal }: GridLinesDeps) {
   }
 
   // 单独留引用：`object.material` 是 `Material | Material[]`，不好 dispose
-  const lineMaterialOf = (color: string): AnyLineMaterial => {
-    if (reveal === undefined) return new LineBasicMaterial({ color })
-    const material = new LineBasicNodeMaterial({ color, transparent: true })
-    material.opacityNode = reveal.alpha()
-    material.depthWrite = false
-    return material
-  }
-  const innerMaterial = lineMaterialOf(GRID_LINE)
-  const boundaryMaterial = lineMaterialOf(MAP_BOUNDARY)
+  const innerMaterial = new LineBasicMaterial({ color: GRID_LINE })
+  const boundaryMaterial = new LineBasicMaterial({ color: MAP_BOUNDARY })
   const innerLines = addLines(segments.inner, innerMaterial)
   const boundaryLines = addLines(segments.boundary, boundaryMaterial)
-  reveal?.attach(innerLines.geometry)
-  reveal?.attach(boundaryLines.geometry)
 
   const dispose = (): void => {
     scene.remove(innerLines, boundaryLines)

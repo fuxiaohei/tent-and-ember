@@ -218,6 +218,15 @@
       },
       "FLAT_SHARE_MIN": 0.25,
       "FLAT_SHARE_MAX": 0.32,
+      "CLAY_SHARE": 0.024,
+      "IRON_SHARE": 0.021,
+      "DEPOSIT_TUNING": {
+        "clayMin": 11,
+        "clayMax": 18,
+        "ironMin": 9,
+        "ironMax": 17,
+        "clayPatchMin": 3
+      },
       "WOOD_PER_TREE": [
         30,
         40
@@ -244,7 +253,6 @@
           180
         ]
       },
-      "FISH_RECOVER_GAME_SECONDS": 7200,
       "SNOW_ACCUM_PER_HOUR": 0.01,
       "SNOW_MAX": 0.2,
       "SNOW_MELT_PER_HOUR": 0.03
@@ -391,8 +399,7 @@
         "Wildrose",
         "Yewgarden",
         "Zephyr Cove"
-      ],
-      "MAP_NAME_SALT": 271
+      ]
     },
     "core/hex/coords": {
       "HEX_SIZE": 1,
@@ -633,10 +640,7 @@
       "SWAY_SALT": 1592594996,
       "VARIANT_SALT": 2654435761,
       "WOOD_SALT": 1369949138,
-      "YOUNG_SHARE": 0.35,
-      "PLANTING_SALT": 1831565813,
-      "PLANTING_COVER_SALT": 1013904242,
-      "YOUNG_TREE_SCALE": 0.45
+      "YOUNG_SHARE": 0.35
     },
     "core/hex/rocks": {
       "ROCK_TIER_COUNT": 4,

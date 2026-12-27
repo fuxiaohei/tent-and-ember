@@ -12,21 +12,8 @@ const OPTIONS: readonly DropdownOption<Lang>[] = LANGS.map((value) => ({
   icon: IconGlobe,
 }))
 
-interface LangSelectProps {
-  /** 只有图标的位置：按钮不显示语种名 */
-  readonly compact?: boolean
-  readonly class?: string
-}
-
-export function LangSelect(props: LangSelectProps) {
+export function LangSelect() {
   return (
-    <Dropdown
-      options={OPTIONS}
-      value={lang()}
-      label={strings.lang.label}
-      compact={props.compact}
-      class={props.class}
-      onChange={setLang}
-    />
+    <Dropdown options={OPTIONS} value={lang()} label={strings.lang.label} onChange={setLang} />
   )
 }

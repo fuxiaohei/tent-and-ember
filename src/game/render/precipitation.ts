@@ -202,7 +202,7 @@ export function createPrecipitation(options: {
     },
     advance(scaledSeconds: number, realSeconds: number): boolean {
       let changed = false
-      if (group.visible && scaledSeconds > 0) {
+      if (group.visible && scaledSeconds > 0 && flakes.length > 0) {
         elapsed += scaledSeconds
         for (const flake of flakes) {
           flake.y -= flake.speed * scaledSeconds
@@ -219,7 +219,7 @@ export function createPrecipitation(options: {
         writePositions()
         changed = true
       }
-      if (Number.isFinite(realSeconds) && realSeconds > 0) {
+      if (flakes.length > 0 && Number.isFinite(realSeconds) && realSeconds > 0) {
         const direction = targetVisible ? 1 : -1
         const next = clamp01(progress + (direction * realSeconds) / WEATHER_FADE_SECONDS)
         if (next !== progress) {

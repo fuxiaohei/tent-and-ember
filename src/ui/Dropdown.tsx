@@ -2,7 +2,6 @@
  * 自绘下拉：按钮 + 选项列表，不用系统 `<select>`。
  *
  * 开着才挂全局监听：Esc 收起自己，点外面也收起；上下键在选项间走，回车 / 空格选中。
- * `compact` 是只有图标的位置用的（如设置面板）：按钮只显示当前项的图标与箭头，提示靠 title。
  */
 import {
   For,
@@ -28,8 +27,6 @@ export interface DropdownProps<T extends string> {
   readonly label: string
   /** 额外的类名：列表要往上开时用（`dropdown-up`） */
   readonly class?: string
-  /** 紧凑态：按钮只显示当前项的图标与箭头，不显示文字 */
-  readonly compact?: boolean
   readonly onChange: (value: T) => void
 }
 
@@ -45,8 +42,9 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
   let toggle: HTMLButtonElement | undefined
   let list: HTMLDivElement | undefined
 
-  const current = (): DropdownOption<T> =>
-    props.options.find((option) => option.value === props.value) ?? props.options[0]!
+  /** 当前项；选项表为空时是 undefined，整条不渲染 */
+  const current = (): DropdownOption<T> | undefined =>
+    props.options.find((option) => option.value === props.value) ?? props.options[0]
 
   /** 收起并把焦点还给按钮：选项卸载后键盘用不会掉到 body 上 */
   const close = (): void => {
@@ -54,9 +52,8 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
     toggle?.focus()
   }
 
-  /** 根节点的类名：紧凑态与额外的类名跟着来 */
-  const rootClass = (): string =>
-    ['dropdown', props.compact && 'dropdown-compact', props.class].filter(Boolean).join(' ')
+  /** 根节点的类名：额外的类名跟着来 */
+  const rootClass = (): string => ['dropdown', props.class].filter(Boolean).join(' ')
 
   const pick = (value: T): void => {
     close()
@@ -68,6 +65,8 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
       if (!isOpen) return
       const onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') {
+          // 这条 Esc 归下拉：preventDefault 记一笔，stopPropagation 别往下传（设置面板在气泡段收 Esc）
+          event.preventDefault()
           event.stopPropagation()
           close()
           return
@@ -99,48 +98,49 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
   )
 
   return (
-    <div class={rootClass()} ref={root}>
-      <button
-        ref={toggle}
-        type="button"
-        class="dropdown-toggle"
-        aria-haspopup="listbox"
-        aria-expanded={open() ? 'true' : 'false'}
-        aria-label={props.label}
-        title={props.compact ? props.label : undefined}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {optionIcon(current(), 16)}
-        <Show when={!props.compact}>
-          <span>{current().label}</span>
-        </Show>
-        <span class="dropdown-caret" aria-hidden="true">
-          <IconChevron size={14} />
-        </span>
-      </button>
-      <Show when={open()}>
-        <div class="dropdown-list" role="listbox" aria-label={props.label} ref={list}>
-          <For each={props.options}>
-            {(option) => (
-              <button
-                type="button"
-                role="option"
-                aria-selected={option.value === props.value ? 'true' : 'false'}
-                class="dropdown-option"
-                onClick={() => pick(option.value)}
-              >
-                {optionIcon(option, 16)}
-                <span>{option.label}</span>
-                <Show when={option.value === props.value}>
-                  <span class="dropdown-check" aria-hidden="true">
-                    <IconCheck size={14} />
-                  </span>
-                </Show>
-              </button>
-            )}
-          </For>
+    <Show when={current()}>
+      {(chosen) => (
+        <div class={rootClass()} ref={root}>
+          <button
+            ref={toggle}
+            type="button"
+            class="dropdown-toggle"
+            aria-haspopup="listbox"
+            aria-expanded={open() ? 'true' : 'false'}
+            aria-label={props.label}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {optionIcon(chosen(), 16)}
+            <span>{chosen().label}</span>
+            <span class="dropdown-caret" aria-hidden="true">
+              <IconChevron size={14} />
+            </span>
+          </button>
+          <Show when={open()}>
+            <div class="dropdown-list" role="listbox" aria-label={props.label} ref={list}>
+              <For each={props.options}>
+                {(option) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={option.value === props.value ? 'true' : 'false'}
+                    class="dropdown-option"
+                    onClick={() => pick(option.value)}
+                  >
+                    {optionIcon(option, 16)}
+                    <span>{option.label}</span>
+                    <Show when={option.value === props.value}>
+                      <span class="dropdown-check" aria-hidden="true">
+                        <IconCheck size={14} />
+                      </span>
+                    </Show>
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
         </div>
-      </Show>
-    </div>
+      )}
+    </Show>
   )
 }

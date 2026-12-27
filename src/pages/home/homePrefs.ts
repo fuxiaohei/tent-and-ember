@@ -15,7 +15,7 @@ export const PREFS = {
 export function readPref(name: string, fallback: boolean): boolean {
   try {
     const raw = localStorage.getItem(KEY_PREFIX + name)
-    return raw === null ? fallback : raw === 'on'
+    return raw === 'on' ? true : raw === 'off' ? false : fallback
   } catch {
     return fallback
   }

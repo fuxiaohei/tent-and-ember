@@ -49,9 +49,8 @@ import {
   type SnowCoverStamp,
 } from '@src/game/core/snowCover'
 import type { TreeItem } from '@src/game/models/types'
-import type { SceneReveal } from '@src/game/render/reveal'
 
-/** 显形时透明队列的分层：石矿写深度在前，树随后按它做深度测试 */
+/** 石矿先画、树随后 */
 const ROCK_RENDER_ORDER = 0
 const TREE_RENDER_ORDER = 1
 
@@ -65,8 +64,6 @@ export interface PropLayerDeps {
   readonly season: () => SeasonKind
   /** 积雪上下文：逐件挑盖雪的件都从这里取数 */
   readonly snow: () => SnowCoverStamp
-  /** 逐格显形：给了就给树石与影挂显形序、透明度走淡入 */
-  readonly reveal?: SceneReveal
 }
 
 export interface PropLayer {
@@ -74,19 +71,19 @@ export interface PropLayer {
   setTrees(trees: readonly TreeItem[]): void
   /** 世界的整片石头换一份：采石场采完一格要重画一次 */
   setRocks(rocks: readonly RockPlacement[]): void
-  /** 新土地矿点换一份（目前只在 map 预览 / 素材页用） */
+  /** 新土地矿点换一份 */
   setDeposits(deposits: readonly DepositPlacement[]): void
   /** 雪量变了重上色：树批量重算顶点色，石 / 矿整批重画；布局与 draw call 都不变 */
   recolorSnow(): void
   readonly treeBatches: TreeBatch[]
   readonly treeShadowMaterial: MeshBasicNodeMaterial
-  readonly rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
+  readonly rockMaterial: MeshBasicMaterial
   readonly rockShadowMaterial: MeshBasicNodeMaterial
   dispose(): void
 }
 
 export function createPropLayer(deps: PropLayerDeps): PropLayer {
-  const { scene, props, sceneTime, sceneTint, seasonBlend, season, snow, reveal } = deps
+  const { scene, props, sceneTime, sceneTint, seasonBlend, season, snow } = deps
 
   const propMaterials: Material[] = []
   const propMaterialOf = <T extends Material>(material: T): T => {
@@ -94,27 +91,13 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     return material
   }
 
-  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend, reveal?.alpha()))
+  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend))
   const shadowMaterialOf = (color: string, opacity: number): MeshBasicNodeMaterial =>
-    propMaterialOf(createShadowMaterial(color, opacity, reveal?.alpha()))
+    propMaterialOf(createShadowMaterial(color, opacity))
   const treeShadowMaterial = shadowMaterialOf(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY)
-  // 石色走游戏同款 vertexColors；淡入只挂 opacityNode，不碰颜色管线。
-  // 显形时石 / 矿走透明队列但写深度，树在本层画完后再做深度测试。
-  const rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial = propMaterialOf(
-    reveal === undefined
-      ? new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
-      : new MeshBasicMaterial({
-          vertexColors: true,
-          side: DoubleSide,
-          transparent: true,
-          depthWrite: true,
-        }),
+  const rockMaterial = propMaterialOf(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
   )
-  if (reveal !== undefined) {
-    const fading = rockMaterial as unknown as MeshBasicNodeMaterial
-    fading.opacityNode = reveal.alpha()
-    fading.forceSinglePass = true
-  }
   const rockShadowMaterial = shadowMaterialOf(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY)
   const depositShadowMaterial = shadowMaterialOf(DEPOSIT_SHADOW_COLOR, DEPOSIT_SHADOW_OPACITY)
 
@@ -143,8 +126,6 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
       'position',
       new Float32BufferAttribute(batch.shadowPositions, 3),
     )
-    reveal?.attach(batch.geometry)
-    reveal?.attach(shadows)
     const body = new Mesh(batch.geometry, treeMaterial)
     body.renderOrder = TREE_RENDER_ORDER
     const shadow = new Mesh(shadows, treeShadowMaterial)
@@ -211,8 +192,6 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
       'position',
       new Float32BufferAttribute(shadows, 3),
     )
-    reveal?.attach(body)
-    reveal?.attach(shadow)
     const bodyMesh = new Mesh(body, rockMaterial)
     bodyMesh.renderOrder = ROCK_RENDER_ORDER
     const shadowMesh = new Mesh(shadow, rockShadowMaterial)
@@ -256,8 +235,6 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
       'position',
       new Float32BufferAttribute(shadows, 3),
     )
-    reveal?.attach(body)
-    reveal?.attach(shadow)
     const bodyMesh = new Mesh(body, rockMaterial)
     bodyMesh.renderOrder = ROCK_RENDER_ORDER
     const shadowMesh = new Mesh(shadow, depositShadowMaterial)

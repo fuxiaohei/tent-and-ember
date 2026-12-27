@@ -3,39 +3,43 @@ import { buildSkinGeometry } from '@src/game/models/kit/skin'
 import {
   SHEEP_WOOL_TONES,
   buildSheepGeometry,
+  sheepRecipe,
   type SheepFigure,
 } from '@src/game/models/villager/sheepModel'
 
 const trianglesOf = (figure: SheepFigure): number =>
   figure.parts.reduce((sum, part) => sum + part.geometry.getAttribute('position').count / 3, 0)
 
-/** 一整只羊（含所有部件）的落地高度、宽度与脚底高度 */
-function measure(figure: SheepFigure): { tris: number; height: number; width: number; foot: number } {
+/** 一整只羊（含所有部件）的三角面数与脚底高度 */
+function measure(figure: SheepFigure): { tris: number; foot: number } {
   const skin = buildSkinGeometry(figure.bones, figure.parts)
   skin.computeBoundingBox()
-  const box = skin.boundingBox!
-  return {
-    tris: trianglesOf(figure),
-    height: box.max.y - box.min.y,
-    width: box.max.x - box.min.x,
-    foot: box.min.y,
-  }
+  return { tris: trianglesOf(figure), foot: skin.boundingBox!.min.y }
+}
+
+/** 两只羊的部件几何一字不差 */
+const sameFigure = (a: SheepFigure, b: SheepFigure): boolean => {
+  const vertices = (figure: SheepFigure): string =>
+    JSON.stringify(
+      figure.parts.map((part) => Array.from(part.geometry.getAttribute('position').array)),
+    )
+  return vertices(a) === vertices(b)
 }
 
 describe('绵羊造型', () => {
-  it('两种毛量：旺毛 700–900、剪毛后 350–550 三角面；剪毛后更矮更窄，脚都踩在地上', () => {
-    const rows = SHEEP_WOOL_TONES.map((wool) => {
-      const full = measure(buildSheepGeometry({ seed: 1, wool }, false))
-      const shorn = measure(buildSheepGeometry({ seed: 1, wool }, true))
-      return { full, shorn }
-    })
+  it('旺毛 700–900 三角面，脚踩在地上', () => {
+    const rows = SHEEP_WOOL_TONES.map((wool) => measure(buildSheepGeometry(wool)))
     expect({
-      fullBudget: rows.every(({ full }) => full.tris >= 700 && full.tris <= 900),
-      shornBudget: rows.every(({ shorn }) => shorn.tris >= 350 && shorn.tris <= 550),
-      slimmer: rows.every(({ full, shorn }) => full.height > shorn.height && full.width > shorn.width),
-      grounded: rows.every(
-        ({ full, shorn }) => Math.abs(full.foot) < 0.01 && Math.abs(shorn.foot) < 0.01,
-      ),
-    }).toEqual({ fullBudget: true, shornBudget: true, slimmer: true, grounded: true })
+      budget: rows.every(({ tris }) => tris >= 700 && tris <= 900),
+      grounded: rows.every(({ foot }) => Math.abs(foot) < 0.01),
+    }).toEqual({ budget: true, grounded: true })
+  })
+
+  it('同种子同羊可回放：同种子几何一字不差；负数种子按无符号 32 位归一（-1 就是 2^32-1）', () => {
+    const figure = (seed: number) => buildSheepGeometry(sheepRecipe(seed))
+    expect({
+      replay: [0, 42, 0xffffffff].every((seed) => sameFigure(figure(seed), figure(seed))),
+      normalized: sameFigure(figure(-1), figure(0xffffffff)),
+    }).toEqual({ replay: true, normalized: true })
   })
 })

@@ -86,20 +86,18 @@ export function SettingsPanel(props: SettingsPanelProps) {
   createEffect(
     on(open, (isOpen) => {
       if (!isOpen) return
+      // keydown 挂气泡段：下拉开着时它的 Esc 在捕获段就挡掉了，面板只收剩下的 Esc
       const onKeyDown = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          setOpen(false)
-        }
+        if (event.key === 'Escape') setOpen(false)
       }
       const onPointerDown = (event: PointerEvent): void => {
         if (root === undefined || root.contains(event.target as Node)) return
         setOpen(false)
       }
-      window.addEventListener('keydown', onKeyDown, true)
+      window.addEventListener('keydown', onKeyDown)
       window.addEventListener('pointerdown', onPointerDown, true)
       onCleanup(() => {
-        window.removeEventListener('keydown', onKeyDown, true)
+        window.removeEventListener('keydown', onKeyDown)
         window.removeEventListener('pointerdown', onPointerDown, true)
       })
     }),

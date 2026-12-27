@@ -30,8 +30,7 @@ const SHADOW_Y = 0.03
 const SHADOW_RENDER_ORDER = 10
 
 /**
- * 轮廓的起伏：几个正弦波叠起来，每片的瓣数 / 幅度 / 相位都由形状种子抽
- * （式子与旧版 `blobGeometry` 的 `radiusAt` 同一份，搬到片元里）。
+ * 轮廓的起伏：几个正弦波叠起来，每片的瓣数 / 幅度 / 相位都由形状种子抽。
  */
 const LOBES = [
   { waves: 2, min: 0.08, spread: 0.14 },
@@ -40,7 +39,7 @@ const LOBES = [
 ] as const
 /** 形状种子的盐值 */
 const BLOB_SALT = 0x9e3779b9
-/** 轮廓内收：中心亮、边上透（旧版三圈顶点 alpha 的口径） */
+/** 轮廓内收：中心亮、边上透 */
 const SOFT_INNER = 0.55
 /** 边上一圈噪声毛边的幅度（比例） */
 const NOISE_EDGE = 0.12
@@ -89,6 +88,11 @@ function blobQuads(field: ShadowField): BufferGeometry {
   return geometry
 }
 
+/** 覆盖面积倍率 → 影子边长倍率：面积开方 */
+export function shadowScaleOf(coverage: number): number {
+  return Math.sqrt(coverage)
+}
+
 export interface CloudShadows {
   readonly group: Group
   /** 多云 / 雨天显示；晴天先淡出，到 0 后整组藏起来 */
@@ -112,8 +116,6 @@ export function createCloudShadows(options: {
     color: SHADOW_COLOR,
     transparent: true,
     depthWrite: false,
-    // 影子是贴地的平面，但要让树顶也一起暗下来：关深度测试直接压在所有几何之上。
-    // 抬高平面（原来的 y = 4）会因 35° 视角把影子投到地块外，边缘被遮罩裁成锯齿。
     depthTest: false,
     side: DoubleSide,
     // 贴地平面：背面那遍画不出像素，单遍即可
@@ -174,7 +176,6 @@ export function createCloudShadows(options: {
   group.add(mesh)
 
   group.visible = false
-  let elapsed = 0
   /** 淡入淡出进度 0~1；材质里再做 smoothstep */
   let progress = 0
   let targetVisible = false
@@ -205,8 +206,7 @@ export function createCloudShadows(options: {
     advance(scaledSeconds: number, realSeconds: number): boolean {
       let changed = false
       if (group.visible && scaledSeconds > 0) {
-        elapsed += scaledSeconds
-        driftTime.value = elapsed
+        driftTime.value += scaledSeconds
         changed = true
       }
       if (Number.isFinite(realSeconds) && realSeconds > 0) {
@@ -221,8 +221,7 @@ export function createCloudShadows(options: {
           coverageProgress = Math.min(1, coverageProgress + realSeconds / WEATHER_FADE_SECONDS)
           const t = ease(coverageProgress)
           coverageValue = coverageFrom + (coverageTo - coverageFrom) * t
-          // 面积倍率开方后才是每片影子的边长缩放
-          coverage.value = Math.sqrt(coverageValue)
+          coverage.value = shadowScaleOf(coverageValue)
           changed = true
         }
       }

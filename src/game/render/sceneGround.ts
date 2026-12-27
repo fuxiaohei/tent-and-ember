@@ -24,7 +24,6 @@ import {
 } from '@src/game/render/lakeMaterial'
 import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
 import { colorOf, groundJitter } from '@src/game/render/terrainPalette'
-import type { SceneReveal } from '@src/game/render/reveal'
 import type { SceneClock, SceneTint, SeasonBlend } from '@src/game/render/treeMaterial'
 
 export interface GroundLayerDeps {
@@ -36,8 +35,6 @@ export interface GroundLayerDeps {
   readonly seasonBlend: SeasonBlend
   readonly sceneTint: SceneTint
   readonly sceneTime: SceneClock
-  /** 逐格显形：给了就给地面 / 湖挂显形序、透明度走淡入 */
-  readonly reveal?: SceneReveal
 }
 
 export interface GroundLayer {
@@ -89,13 +86,6 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
     attribute('colorNext', 'vec3'),
     seasonBlend,
   ).mul(sceneTint)
-  if (deps.reveal !== undefined) {
-    fillMaterial.opacityNode = deps.reveal.alpha()
-    fillMaterial.transparent = true
-    fillMaterial.depthWrite = false
-    fillMaterial.forceSinglePass = true
-    deps.reveal.attach(fillGeometry)
-  }
   const fillMesh = new Mesh(fillGeometry, fillMaterial)
   // 透明队列分层：地面最底、网格线其次、家当最后 —— 并列排序时别让地面盖住线和家当
   fillMesh.renderOrder = -2
@@ -124,7 +114,6 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
     geometry.setAttribute('flipPhase', new Float32BufferAttribute(flip.phase, 1))
     geometry.setAttribute('flipRate', new Float32BufferAttribute(flip.rate, 1))
     lakeGeometry = geometry
-    deps.reveal?.attach(geometry)
     lakeMaterial = createLakeMaterial(
       sceneTime,
       grid.seed,
@@ -133,10 +122,9 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
       lakePairTo,
       lakeFrozen,
       sceneTint,
-      deps.reveal?.alpha(),
     )
     lakeMesh = new Mesh(geometry, lakeMaterial)
-    // 湖面与地面填色同在最底层：显形路径下两者都在透明队列，湖面排在地表素材（-1）之前
+    // 湖面与地面填色同在最底层：都排在地表素材（-1）之前
     lakeMesh.renderOrder = -2
     scene.add(lakeMesh)
   }

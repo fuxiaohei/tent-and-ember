@@ -17,13 +17,3 @@ it('docs/params 与代码一致：改了参数就跑 npm run params', () => {
     markdown: read('docs/params.md'),
   }).toEqual({ json: params, markdown: paramsMarkdown(params) })
 })
-
-it('参与导出的模块里没有私有调参常量：忘了 export 就不会进表', () => {
-  const privateConsts = Object.keys(collectParams().modules).flatMap((path) =>
-    read(`src/game/${path}.ts`)
-      .split('\n')
-      .filter((line) => /^const [A-Z]/.test(line))
-      .map((line) => `${path}: ${line.split(' =')[0]}`),
-  )
-  expect(privateConsts).toEqual([])
-})

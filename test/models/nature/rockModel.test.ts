@@ -52,12 +52,17 @@ describe('石头雪盖', () => {
     pushRock(barePositions, bareColors, rock, 0)
     pushRock(snowyPositions, snowyColors, rock, 1)
 
-    expect({ positions: snowyPositions, colorCount: snowyColors.length }).toEqual({
+    // 雪版最亮的面（石顶）接近雪色，裸版到不了这个亮度
+    expect({
+      positions: snowyPositions,
+      colorCount: snowyColors.length,
+      whitened: maxLuminance(snowyColors) > maxLuminance(bareColors) + 0.15,
+      recolored: snowyColors.some((value, index) => value !== bareColors[index]),
+    }).toEqual({
       positions: barePositions,
       colorCount: bareColors.length,
+      whitened: true,
+      recolored: true,
     })
-    // 雪版最亮的面（石顶）接近雪色，裸版到不了这个亮度
-    expect(maxLuminance(snowyColors)).toBeGreaterThan(maxLuminance(bareColors) + 0.15)
-    expect(snowyColors).not.toEqual(bareColors)
   })
 })

@@ -87,18 +87,23 @@ describe('树的雪盖', () => {
     const bareColors = collectTreeColors(trees, TREE_COLORS)
     const snowyColors = collectTreeColors(trees, snowy)
 
-    // 换季原地替换颜色，林下草与院树的顶点顺序都要与整批重建一致。
-    expect(new Float32Array(snowyColors)).toEqual(snowyBatch.colors.array)
-    // 雪不添几何：两份批几何的顶点位置一字不差
-    expect(
-      Array.from((snowyBatch.geometry.getAttribute('position') as Float32BufferAttribute).array),
-    ).toEqual(
-      Array.from((bareBatch.geometry.getAttribute('position') as Float32BufferAttribute).array),
-    )
-    // 树冠顶（最亮的那档）盖白一截
-    expect(maxLuminance(snowyColors)).toBeGreaterThan(maxLuminance(bareColors) + 0.15)
-    // 树干不挂雪：每棵树最先烘的那几个顶点（树干色）一字不差
-    expect(snowyColors.slice(0, 9)).toEqual(bareColors.slice(0, 9))
+    // 换季原地替换颜色，顶点顺序与整批重建一致；雪不添几何、树冠顶盖白一截、树干不挂雪
+    const sameAs = (a: ArrayLike<number>, b: ArrayLike<number>): boolean =>
+      a.length === b.length && Array.from(a).every((value, index) => value === b[index])
+    expect({
+      recolorMatchesRebuild: sameAs(new Float32Array(snowyColors), snowyBatch.colors.array),
+      positionsStable: sameAs(
+        (snowyBatch.geometry.getAttribute('position') as Float32BufferAttribute).array,
+        (bareBatch.geometry.getAttribute('position') as Float32BufferAttribute).array,
+      ),
+      crownWhitened: maxLuminance(snowyColors) > maxLuminance(bareColors) + 0.15,
+      trunkUntouched: sameAs(snowyColors.slice(0, 9), bareColors.slice(0, 9)),
+    }).toEqual({
+      recolorMatchesRebuild: true,
+      positionsStable: true,
+      crownWhitened: true,
+      trunkUntouched: true,
+    })
   })
 })
 

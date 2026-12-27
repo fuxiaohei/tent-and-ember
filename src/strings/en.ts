@@ -6,6 +6,7 @@
  * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
+import { GAME_SECONDS_PER_REAL_SECOND } from '@src/game/core/balance'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { SeasonKind } from '@src/game/core/season'
@@ -15,6 +16,7 @@ import {
   countValue,
   fpsValue,
   inventoryValue,
+  speedValue,
   triangleValue,
   zoomValue,
 } from '@src/strings/format'
@@ -29,7 +31,8 @@ export const en = {
     reset: 'Reset view',
     /** 缩放读数的 tooltip / 读屏名前缀 */
     zoom: 'Zoom',
-    zoomHint: 'Zoom (scroll, 0.5×–3×)',
+    /** 缩放范围的 tooltip，如 "Zoom (scroll, 0.5×–3.0×)" */
+    zoomHint: (min: number, max: number) => `Zoom (scroll, ${zoomValue(min)}–${zoomValue(max)})`,
     /** 缩放读数，如 "1.0×" */
     zoomValue,
     /** 拍照：场景画进 PNG 下载 */
@@ -89,8 +92,8 @@ export const en = {
     mapName: 'Map name',
     /** 地图名字的读屏名，如 "Map name Willowbrook" */
     mapNameAria: (value: string) => `Map name ${value}`,
-    /** 时钟 tooltip：把时间尺度写进去（1× 下 1 秒 = 10 分钟） */
-    clock: 'Game time — 1 s = 10 min',
+    /** 时钟 tooltip：把时间尺度写进去，分钟数取自 core 的速率常量 */
+    clock: `Game time — 1 s = ${GAME_SECONDS_PER_REAL_SECOND / 60} min`,
     /** 时钟的读屏名，如 "Game time 11:10" */
     clockAria: (value: string) => `Game time ${value}`,
     /** 时钟读数，如 "11:10"；时与分都补零到两位 */
@@ -105,14 +108,14 @@ export const en = {
     /** 暂停 / 继续 */
     pause: 'Pause',
     resume: 'Resume',
+    /** 倍率读数，如 "2×" */
+    speedValue,
     /** 倍率按钮的读屏名 / tooltip，如 "Speed 2×" */
-    speed: (value: number) => `Speed ${value}×`,
+    speed: (value: number) => `Speed ${speedValue(value)}`,
   },
 
   /** 资源名：木头 / 石头 / 鱼 */
   resources: {
-    /** 整段的读屏名 */
-    label: 'Resources',
     name: {
       wood: 'Wood',
       stone: 'Stone',
@@ -171,7 +174,6 @@ export const en = {
     terrainSurface: 'Ground surface',
     /** 贴边滚屏：指针贴近画布四边时镜头自动平移 */
     edgePan: 'Edge scroll',
-    close: 'Close',
   },
 
   /** 语种下拉 */

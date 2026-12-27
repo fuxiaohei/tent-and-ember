@@ -19,12 +19,14 @@
 | `TERRAIN_PROFILES` | `{"small":{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[16,31],"stoneTiles":[21,30],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[16,31],"stoneTiles":[21,30],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[16,32],"stoneTiles":[21,30],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[16,31],"stoneTiles":[20,28],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]}},"medium":{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[26,52],"stoneTiles":[38,53],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[26,52],"stoneTiles":[38,53],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[28,56],"stoneTiles":[38,53],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[26,52],"stoneTiles":[35,49],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]}}}` |
 | `FLAT_SHARE_MIN` | `0.25` |
 | `FLAT_SHARE_MAX` | `0.32` |
+| `CLAY_SHARE` | `0.024` |
+| `IRON_SHARE` | `0.021` |
+| `DEPOSIT_TUNING` | `{"clayMin":11,"clayMax":18,"ironMin":9,"ironMax":17,"clayPatchMin":3}` |
 | `WOOD_PER_TREE` | `[30,40]` |
 | `STONE_PER_ROCK` | `[120,150]` |
 | `CLAY_PER_DEPOSIT` | `[100,200]` |
 | `IRON_ORE_PER_DEPOSIT` | `[120,150]` |
 | `FISH_PER_TILE` | `{"lake":[60,120],"deeplake":[120,180]}` |
-| `FISH_RECOVER_GAME_SECONDS` | `7200` |
 | `SNOW_ACCUM_PER_HOUR` | `0.01` |
 | `SNOW_MAX` | `0.2` |
 | `SNOW_MELT_PER_HOUR` | `0.03` |
@@ -68,7 +70,6 @@
 | 参数 | 值 |
 | --- | --- |
 | `MAP_NAME_WORDS` | `["Willowbrook","Greenhollow","Brookhaven","Maplewood","Stonebridge","Ashenmere","Ravenscar","Elder Mill","Oakenford","Fernhill","Pebblewick","Cloverdale","Misty Vale","Hazelbury","Thornfield","Brightwater","Silverspring","Redwood Bend","Fairmeadow","Windmere","Starfall","Moonbrook","Sunhollow","Rainford","Snowbell","Cloudrest","Cedarwick","Birchgate","Pinehaven","Oakendale","Elmwood","Acorn Ridge","Berryford","Cherrybrook","Applecross","Plum Hollow","Reedhaven","Lakeshore","Riverbend","Hillcrest","Daleview","Meadowgate","Forest End","Heatherglen","Brackenhill","Clover Mill","Shoreside","Cove Landing","Isleview","Harborlight","Ashford","Briarwood","Cinder Hill","Dawnmere","Eastcliff","Foxglove","Glimmer Bay","Harveston","Ivybridge","Juniper Hill","Kestrel Vale","Larkhaven","Lindenwood","Millbrook","Nettlefield","Old Orchard","Pinecrest","Quarryside","Rosemead","Sagebrook","Thistlewood","Upland","Violet Bay","Wrenfield","Yarrowdale","Amberglen","Bramblewood","Copperhill","Dunewatch","Emberwick","Falcon Ridge","Goldleaf","Honeysuckle","Ironwood","Jade Harbor","Kingswell","Larkspur","Mossbank","Northgate","Oakhaven","Primrose","Quickwater","Ridgeway","Saltmarsh","Timberline","Umberfield","Verdant Vale","Wildrose","Yewgarden","Zephyr Cove"]` |
-| `MAP_NAME_SALT` | `271` |
 
 ## `core/hex/coords`
 
@@ -188,9 +189,6 @@
 | `VARIANT_SALT` | `2654435761` |
 | `WOOD_SALT` | `1369949138` |
 | `YOUNG_SHARE` | `0.35` |
-| `PLANTING_SALT` | `1831565813` |
-| `PLANTING_COVER_SALT` | `1013904242` |
-| `YOUNG_TREE_SCALE` | `0.45` |
 
 ## `core/hex/rocks`
 

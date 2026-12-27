@@ -23,10 +23,11 @@ describe('湖面波光与翻色参数', () => {
       const start = cell * HEX_FILL_VERTICES
       const phases = new Set(shimmer.phase.slice(start, start + HEX_FILL_VERTICES))
       const rates = new Set(shimmer.rate.slice(start, start + HEX_FILL_VERTICES))
-      expect(phases.size).toBe(1)
-      expect(rates.size).toBe(1)
-      expect(shimmer.rate[start]!).toBeGreaterThanOrEqual(0.22)
-      expect(shimmer.rate[start]!).toBeLessThanOrEqual(0.4)
+      expect({
+        onePhase: phases.size,
+        oneRate: rates.size,
+        rateInBand: shimmer.rate[start]! >= 0.22 && shimmer.rate[start]! <= 0.4,
+      }).toEqual({ onePhase: 1, oneRate: 1, rateInBand: true })
     }
 
     expect(buildLakeShimmerAttributes(CELLS, 7)).toEqual(shimmer)

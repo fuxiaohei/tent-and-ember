@@ -13,33 +13,35 @@ import {
 } from '@src/game/core/hex/expand'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
 
-describe('扩大档位', () => {
-  it('三档窗口居中套嵌，每扩大一档露出的就是那一圈', () => {
-    expect(TIER_COUNT).toBe(3)
-    expect(MAX_TIER).toBe(2)
-    expect({
-      frames: [0, 1, 2].map((tier) => tierFrame(tier)),
-      cells: [0, 1, 2].map((tier) => tierCells(tier).size),
-      rings: [0, 1, 2].map((tier) => ringCells(tier).size),
-    }).toEqual({
-      // 居中：24×30 偏移 12/15，36×45 偏移 6/7（上少一格），48×60 满幅
-      frames: [
-        { cols: 24, rows: 30, x: 12, y: 15 },
-        { cols: 36, rows: 45, x: 6, y: 7 },
-        { cols: 48, rows: 60, x: 0, y: 0 },
-      ],
-      cells: [720, 1620, 2880],
-      rings: [720, 900, 1260],
-    })
+/** 三个区：起始窗 + 两个扩大环 */
+const TIERS = [0, 1, 2] as const
 
-    // 套嵌：低档的格永远在高档里；环 = 高档 − 低档
+describe('扩大档位', () => {
+  it('低档窗口套在高档里，每扩大一档露出的那一圈 = 高档 − 低档', () => {
+    // 套嵌：低档的格永远在高档里
     expect([...tierCells(0)].every((key) => tierCells(1).has(key))).toBe(true)
     expect([...tierCells(1)].every((key) => tierCells(2).has(key))).toBe(true)
-    expect([...ringCells(1)].every((key) => inTier(1, key % MAX_FRAME.cols, Math.floor(key / MAX_FRAME.cols)))).toBe(true)
+
+    // 环 = 高档 − 低档；tier 0 没有上一档，整窗就是环
+    for (const tier of TIERS) {
+      const lower = tier === 0 ? new Set<number>() : tierCells(tier - 1)
+      expect({
+        tier,
+        ringIsDifference: [...ringCells(tier)].sort((a, b) => a - b).join() ===
+          [...tierCells(tier)].filter((key) => !lower.has(key)).sort((a, b) => a - b).join(),
+      }).toEqual({ tier, ringIsDifference: true })
+    }
+  })
+
+  it('越界的档位夹回合法档：-1 取起始窗，99 取整图', () => {
+    expect({ below: tierFrame(-1), above: tierFrame(99) }).toEqual({
+      below: tierFrame(0),
+      above: tierFrame(MAX_TIER),
+    })
   })
 
   it('雾 = 整图减当前窗口；窗口外的格才在雾里', () => {
-    for (let tier = 0; tier <= MAX_TIER; tier++) {
+    for (const tier of TIERS) {
       const fog = foggedCells(tier)
       expect(fog.size).toBe(MAX_FRAME.cols * MAX_FRAME.rows - tierCells(tier).size)
       for (const key of fog) {
@@ -82,18 +84,27 @@ describe('大图的资源', () => {
     for (const rock of land.props.rocks) expect(depositKeys.has(`${rock.col},${rock.row}`)).toBe(false)
   })
 
-  it('每个区都有一张图的资源量：起始窗有湖有林', () => {
-    const land = buildGrandLand({ seed: 7 })
-    const start = tierCells(0)
-    let water = 0
-    let forest = 0
-    for (const key of start) {
-      const coord = { col: key % MAX_FRAME.cols, row: Math.floor(key / MAX_FRAME.cols) }
-      const tile = land.tiles.get(coord)
-      if (tile?.terrain === 'lake' || tile?.terrain === 'deeplake') water++
-      if (tile?.element === 'dense-forest' || tile?.element === 'sparse-forest') forest++
+  it('每个区都有林、有湖：四档地形 × 三个区（外环是环带挖不出湖，只验林）', () => {
+    for (const terrain of TERRAIN_KINDS) {
+      const land = buildGrandLand({ seed: 7, terrain })
+      for (const tier of TIERS) {
+        const region = tier === 0 ? tierCells(0) : ringCells(tier)
+        let water = 0
+        let forest = 0
+        for (const key of region) {
+          const coord = { col: key % MAX_FRAME.cols, row: Math.floor(key / MAX_FRAME.cols) }
+          const tile = land.tiles.get(coord)
+          if (tile?.terrain === 'lake' || tile?.terrain === 'deeplake') water++
+          if (tile?.element === 'dense-forest' || tile?.element === 'sparse-forest') forest++
+        }
+        expect({
+          terrain,
+          tier,
+          forest: forest > 0,
+          lake: water > 0 || tier === MAX_TIER,
+        }).toEqual({ terrain, tier, forest: true, lake: true })
+      }
     }
-    expect({ water: water > 0, forest: forest > 0 }).toEqual({ water: true, forest: true })
   })
 
   it('羊圈只在扩大环：起始窗没有，每个扩大环保证有一个，圈不跨环', () => {

@@ -132,7 +132,7 @@ export function createSheepHerd(pen: SheepPen): SheepHerd {
     self: Actor | null,
   ): Point => {
     const center = cellCenters.get(keyOf(cell))!
-    let best = grazeSpot(center, rng)
+    let best: Point | undefined
     let bestGap = -1
     for (let tryIndex = 0; tryIndex < SPOT_TRIES; tryIndex++) {
       const spot = grazeSpot(center, rng)
@@ -148,7 +148,7 @@ export function createSheepHerd(pen: SheepPen): SheepHerd {
         best = spot
       }
     }
-    return best
+    return best!
   }
 
   const cellOf = (actor: Actor): TileCoord => {
@@ -170,7 +170,7 @@ export function createSheepHerd(pen: SheepPen): SheepHerd {
 
   const beginTarget = (actor: Actor, others: readonly Actor[]): void => {
     const from = cellOf(actor)
-    const options = cells.length > 1 ? cells.filter((cell) => !sameCoord(cell, from)) : cells
+    const options = cells.filter((cell) => !sameCoord(cell, from))
     const target = options[Math.floor(actor.rng() * options.length)] ?? from
     const route = routeOf(around, from, target)
     const spot = pickSpot(route[route.length - 1] ?? from, actor.rng, others, actor)

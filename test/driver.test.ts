@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { DAY_GAME_SECONDS, SNOW_MAX, START_GAME_SECONDS } from '@src/game/core/balance'
+import {
+  DAY_GAME_SECONDS,
+  GAME_SECONDS_PER_REAL_SECOND,
+  SNOW_MAX,
+} from '@src/game/core/balance'
 import { decodeLocalKey } from '@src/game/core/hex/coords'
 import { MAX_FRAME, ringCells } from '@src/game/core/hex/expand'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
@@ -15,8 +19,8 @@ function landCellOf(tier: number, seed: number) {
   throw new Error(`ring ${tier} has no land cell`)
 }
 
-/** 一游戏小时 = 3 现实秒（1×） */
-const REAL_SECONDS_PER_GAME_HOUR = 3
+/** 一游戏小时折多少现实秒（1×） */
+const REAL_SECONDS_PER_GAME_HOUR = 3600 / GAME_SECONDS_PER_REAL_SECOND
 
 function driverOf() {
   const events: LiteEvent[] = []
@@ -35,14 +39,32 @@ describe('lite 驱动', () => {
 
     driver.setSpeed(1)
     driver.step(2)
-    expect(driver.view().seconds).toBe(start + 2 * 20 * 60)
+    expect(driver.view().seconds).toBe(start + 2 * GAME_SECONDS_PER_REAL_SECOND)
 
     driver.togglePause()
     driver.step(2)
-    expect(driver.view().seconds).toBe(start + 2 * 20 * 60)
+    expect(driver.view().seconds).toBe(start + 2 * GAME_SECONDS_PER_REAL_SECOND)
     driver.togglePause()
     driver.step(1)
-    expect(driver.view().seconds).toBe(start + 3 * 20 * 60)
+    expect(driver.view().seconds).toBe(start + 3 * GAME_SECONDS_PER_REAL_SECOND)
+  })
+
+  it('暂停再继续回到暂停前的倍率：2× 暂停后恢复还是 2×', () => {
+    const { driver } = driverOf()
+    driver.setSpeed(2)
+    driver.togglePause()
+    driver.togglePause()
+    const from = driver.view().seconds
+    driver.step(1)
+    expect(driver.view().seconds - from).toBe(2 * GAME_SECONDS_PER_REAL_SECOND)
+  })
+
+  it('读数没变不发 state-changed：分针没动的小步推进不长事件表', () => {
+    const { driver, events } = driverOf()
+    driver.step(3)
+    const settled = [...events]
+    driver.step(0.01)
+    expect(events).toEqual(settled)
   })
 
   it('跳季落到那一季的 D1 8:00，季节跟着日历走', () => {
@@ -56,7 +78,7 @@ describe('lite 驱动', () => {
     })
     // 一个冬天走完翻到第二年春天
     driver.setSpeed(1)
-    driver.step((5 * DAY_GAME_SECONDS - (view.seconds % DAY_GAME_SECONDS)) / (20 * 60))
+    driver.step((5 * DAY_GAME_SECONDS - (view.seconds % DAY_GAME_SECONDS)) / GAME_SECONDS_PER_REAL_SECOND)
     expect(driver.view().calendar).toEqual({ season: 'spring', day: 1, year: 2 })
   })
 
@@ -131,8 +153,10 @@ describe('lite 驱动', () => {
   it('开局就在 8:00 的春季 D1', () => {
     const { driver } = driverOf()
     const view = driver.view()
-    expect(view.seconds).toBe(START_GAME_SECONDS)
-    expect(view.season).toBe('spring')
-    expect(view.weather).toBe('sunny')
+    expect({
+      season: view.calendar.season,
+      day: view.calendar.day,
+      hour: view.clock.hours,
+    }).toEqual({ season: 'spring', day: 1, hour: 8 })
   })
 })

@@ -22,11 +22,12 @@ const ROCK_TOP_TINT = new Color('#c6cbc4')
 const LICHEN = new Color('#8fa85f')
 const ROCK_FOOT = new Color('#3f3e4d')
 
-/** 石头比树更平：环境光压低一档、直射略提，折面才读得出 */
-const { tri } = makeShading(0.6, 0.46)
+/** 石头与矿点共用的一档：石头比树更平，环境光压低一档、直射略提，折面才读得出 */
+export const ROCK_SHADING = makeShading(0.6, 0.46)
+const { tri } = ROCK_SHADING
 
-/** 石头离地高度（世界单位）：底面压在格子面片之上、网格线附近，避免 z-fighting */
-const ROCK_BASE_Y = SHADOW_LAYER_Y + 0.002
+/** 石头与矿点的离地高度（世界单位）：底面压在格子面片之上、网格线附近，避免 z-fighting */
+export const ROCK_BASE_Y = SHADOW_LAYER_Y + 0.002
 /** 石心最远离格心 0.506，最大缩放下主石与碎片仍收在六边形内切圆里。 */
 const ROCK_REACH = 0.65
 /** 石影颜色与透明度（中性冷灰，不是树影的绿） */
@@ -186,17 +187,6 @@ export function pushRock(
 ): void {
   // 色档已经由 `buildRocks` 夹在 0~3，这里直接取
   pushTintedRock(positions, colors, rock, ROCK_COLORS[rock.colorIndex]!, snow, 'stone')
-}
-
-/**
- * 一片石头的顶点色：换季重算用（与 `collectTreeColors` 同一用法）。
- * 位置照旧写进临时数组丢掉 —— 同一批石头、同一摆位，顶点布局确定不变。
- */
-export function collectRockColors(rocks: readonly RockPlacement[], snow: number): number[] {
-  const positions: number[] = []
-  const colors: number[] = []
-  for (const rock of rocks) pushRock(positions, colors, rock, snow)
-  return colors
 }
 
 /** 石头脚下的软阴影：两层同色圆盘叠出渐隐的边（大小随石头缩放） */

@@ -5,7 +5,6 @@
 import { Show, type JSX } from 'solid-js'
 import type { TileSelection } from '@src/game/driver'
 import { strings } from '@src/strings'
-import { countValue } from '@src/strings/format'
 import { ResourceIcon, type ResourceKind } from '@src/ui/resourceIcon'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
@@ -16,10 +15,9 @@ function ResourceItem(props: {
   readonly cap?: number
   readonly icon: JSX.Element
 }) {
-  // 访问器：换格子时 props 会变，常量不会跟着重算
   const text = (): string =>
     props.cap === undefined
-      ? countValue(props.value)
+      ? strings.debug.countValue(props.value)
       : strings.tile.inventoryValue(props.value, props.cap)
   return (
     <span
@@ -35,8 +33,6 @@ function ResourceItem(props: {
 
 /** 地块卡 = 驱动层交来的选中格读数 */
 interface TileInfoCardProps extends TileSelection {
-  /** 冬天冻住的湖面：地形下面多一行提醒 */
-  readonly frozen?: boolean
   /** 镜头挪到这一格 */
   readonly onCenter: () => void
 }

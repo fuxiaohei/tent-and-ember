@@ -74,7 +74,11 @@ export class CameraRig {
     this.target.copy(this.center)
     // 正交投影下距离不影响画面大小，只决定 near / far
     this.distance = Math.max(bounds.width, bounds.depth) * 2
-    this.setExtent(bounds)
+    this.extentHalfX = bounds.width * (0.5 + PAN_OVERSCROLL)
+    this.extentHalfZ = bounds.depth * (0.5 + PAN_OVERSCROLL)
+    this.refreshLimits()
+    this.clampTarget()
+    this.apply()
   }
 
   /** 当前视角快照 */
@@ -117,16 +121,6 @@ export class CameraRig {
   moveTo(x: number, z: number, free = false): void {
     this.target.set(x, this.center.y, z)
     if (!free) this.clampTarget()
-    this.apply()
-  }
-
-  /** 地图长大了（扩展地图长格子）：平移范围跟着长，不改缩放 / 角度 / 距离 */
-  setExtent(bounds: GridBounds): void {
-    this.center.set(bounds.center.x, 0, bounds.center.z)
-    this.extentHalfX = bounds.width * (0.5 + PAN_OVERSCROLL)
-    this.extentHalfZ = bounds.depth * (0.5 + PAN_OVERSCROLL)
-    this.refreshLimits()
-    this.clampTarget()
     this.apply()
   }
 

@@ -5,9 +5,8 @@
  */
 import { For } from 'solid-js'
 import { GAME_SPEEDS, type GameSpeed } from '@src/game/core/gameTime'
-import type { CameraMode } from '@src/game/driver'
+import { MIN_ZOOM, MAX_ZOOM, type CameraMode } from '@src/game/driver'
 import { strings } from '@src/strings'
-import { speedValue } from '@src/strings/format'
 import {
   IconCamera,
   IconPause,
@@ -67,7 +66,7 @@ export function HomeToolbar(props: HomeToolbarProps) {
         </button>
         <span
           class="home_zoom"
-          title={strings.toolbar.zoomHint}
+          title={strings.toolbar.zoomHint(MIN_ZOOM, MAX_ZOOM)}
           aria-label={`${strings.toolbar.zoom} ${strings.toolbar.zoomValue(props.zoom)}`}
         >
           {strings.toolbar.zoomValue(props.zoom)}
@@ -107,7 +106,7 @@ export function HomeToolbar(props: HomeToolbarProps) {
               aria-pressed={props.speed === value ? 'true' : 'false'}
               onClick={() => props.onPickSpeed(value)}
             >
-              {speedValue(value)}
+              {strings.timeline.speedValue(value)}
             </button>
           )}
         </For>

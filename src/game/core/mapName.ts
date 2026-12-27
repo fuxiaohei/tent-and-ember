@@ -1,5 +1,5 @@
 /**
- * 地图名字：按种子从 100 个地名里抽一个，同一个 seed 永远同一个名字；也可随机抽一个。
+ * 地图名字：按种子从 100 个地名里抽一个，同一个 seed 永远同一个名字。
  *
  * 只产出数据，不依赖 three / DOM。
  */
@@ -30,15 +30,9 @@ export const MAP_NAME_WORDS = [
 ] as const
 
 /** 种子搅进名字哈希的盐值 */
-export const MAP_NAME_SALT = 271
+const MAP_NAME_SALT = 271
 
 /** 种子 → 地图名字 */
 export function mapNameOf(seed: number): string {
   return MAP_NAME_WORDS[Math.floor(hashUnit(seed, MAP_NAME_SALT) * MAP_NAME_WORDS.length)]
-}
-
-/** 随机抽一个地名；给了 current 就避开它 */
-export function randomMapName(current = ''): string {
-  const pool = MAP_NAME_WORDS.filter((name) => name !== current)
-  return pool[Math.floor(Math.random() * pool.length)] ?? MAP_NAME_WORDS[0]
 }

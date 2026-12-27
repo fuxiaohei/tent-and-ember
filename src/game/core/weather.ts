@@ -15,8 +15,8 @@ export const DEFAULT_WEATHER: Weather = 'sunny'
 export const WEATHER_FADE_SECONDS = 1.6
 
 /**
- * 云影的覆盖面积倍率：多云是基准。
- * 雨与雪影子整体放大后，盖住的地块比多云多两成（面积约 ×1.32，边长按开方放大）。
+ * 云影的覆盖面积倍率：多云是基准 1，雨与雪的影子整体放大，面积 ×1.32；
+ * 场景把面积倍率开方后才是每片影子的边长缩放。
  */
 export function cloudCoverageOf(weather: Weather): number {
   return weather === 'rain' || weather === 'snow' ? 1.32 : 1

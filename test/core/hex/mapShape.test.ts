@@ -3,14 +3,15 @@ import { largestComponent, localKey, tileCenter } from '@src/game/core/hex/coord
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { DEFAULT_MAP_SEED } from '@src/game/core/balance'
 import {
+  AREA_FRACTION,
   shapeBounds,
   shapeMap,
   tileCountForSeed,
 } from '@src/game/core/hex/mapShape'
 
 const AREA = GRID_FRAME.cols * GRID_FRAME.rows
-const MIN_COUNT = Math.round(AREA * 0.6)
-const MAX_COUNT = Math.round(AREA * 0.7)
+const MIN_COUNT = Math.round(AREA * AREA_FRACTION[0])
+const MAX_COUNT = Math.round(AREA * AREA_FRACTION[1])
 
 describe('地图形状', () => {
   it('同一 seed 同一块地、面积 60%–70% 且连成一片；取景包围盒包住所有格子中心', () => {

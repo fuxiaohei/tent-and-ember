@@ -2,9 +2,9 @@
  * 顶部居中 HUD 的时间 card：第一行地图名字 + 时钟，第二行日历 + 天气。
  * 时钟按 10 分钟整点显示；1× 下每半秒跳一格。
  */
-import { DAYS_PER_SEASON } from '@src/game/core/balance'
 import type { GameCalendar, GameClock } from '@src/game/core/gameTime'
 import type { Weather } from '@src/game/core/weather'
+import { DAYS_PER_SEASON } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { WeatherIcon } from '@src/ui/weatherIcon'
 import { IconClock } from '@src/ui/icons'

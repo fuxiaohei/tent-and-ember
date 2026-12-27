@@ -258,6 +258,7 @@ export function collectGolden(): Golden {
       })),
     },
     time: {
+      // 黄金值的钟点口径是 H:MM：时位不补零、分位补零
       clock: [0, 1800, 8 * 3600, 86399, 86400 + 3600].map((seconds) => {
         const clock = clockAt(seconds)
         return { seconds, clock: `${clock.hours}:${String(clock.minutes).padStart(2, '0')}` }

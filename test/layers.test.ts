@@ -73,10 +73,11 @@ function sourceFiles(path: string): string[] {
   })
 }
 
-/** 一个文件里所有 import 的模块路径：多行 import、动态 import 都能认出来 */
+/** 一个文件里所有 import 的模块路径：多行 import、动态 import 都能认出来，注释里提到的不算 */
 function importedModules(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
   const pattern = /(?:import|from)\s*\(?\s*['"]([^'"]+)['"]/g
-  return Array.from(source.matchAll(pattern), (match) => match[1]!)
+  return Array.from(code.matchAll(pattern), (match) => match[1]!)
 }
 
 describe('分层', () => {

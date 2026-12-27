@@ -155,7 +155,7 @@ export function linkCenters(
  *
  * 先按固定阈值铺满「自然地长出来」的浅绿；白底还超过地块留白上限时，
  * 再按同一套评分从低到高补格子 —— 补的位置都贴着已有的绿，形状仍是噪声咬边，
- * 不会是一圈规规矩矩的外扩。这样每块地的白色空地都落在 25%~35%。
+ * 不会是一圈规规矩矩的外扩。这样每块地的白色空地占比都落在 `FLAT_SHARE_MIN`~`FLAT_SHARE_MAX`。
  */
 export function applyHalo(
   frame: TileFrame,
