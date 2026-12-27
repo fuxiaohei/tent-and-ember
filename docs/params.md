@@ -23,9 +23,9 @@
 | `IRON_SHARE` | `0.021` |
 | `DEPOSIT_TUNING` | `{"clayMin":11,"clayMax":18,"ironMin":9,"ironMax":17,"clayPatchMin":3}` |
 | `WOOD_PER_TREE` | `[30,40]` |
-| `STONE_PER_ROCK` | `[120,150]` |
+| `STONE_PER_ROCK` | `[60,90]` |
 | `CLAY_PER_DEPOSIT` | `[100,200]` |
-| `IRON_ORE_PER_DEPOSIT` | `[120,150]` |
+| `IRON_ORE_PER_DEPOSIT` | `[240,320]` |
 | `FISH_PER_TILE` | `{"lake":[60,120],"deeplake":[120,180]}` |
 | `SNOW_ACCUM_PER_HOUR` | `0.01` |
 | `SNOW_MAX` | `0.2` |

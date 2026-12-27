@@ -151,4 +151,17 @@ describe('羊圈选址', () => {
       relaxed: true,
     })
   })
+
+  it('taken 的格不进圈：同区再立的圈与上一圈不重叠，全被占掉就立不出圈', () => {
+    const land = landOf('standard')
+    const region = regionOf(land, 2)
+    const first = buildSheepPen(SEED, land.tiles, region, FRAME)!
+    const taken = new Set(first.cells.map((cell) => localKey(FRAME, cell.col, cell.row)))
+    const second = buildSheepPen(SEED + 1, land.tiles, region, FRAME, false, taken)
+    expect({
+      second: second !== null,
+      disjoint: second !== null && second.cells.every((cell) => !taken.has(localKey(FRAME, cell.col, cell.row))),
+      exhausted: buildSheepPen(SEED, land.tiles, region, FRAME, false, new Set(region)),
+    }).toEqual({ second: true, disjoint: true, exhausted: null })
+  })
 })

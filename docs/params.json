@@ -232,16 +232,16 @@
         40
       ],
       "STONE_PER_ROCK": [
-        120,
-        150
+        60,
+        90
       ],
       "CLAY_PER_DEPOSIT": [
         100,
         200
       ],
       "IRON_ORE_PER_DEPOSIT": [
-        120,
-        150
+        240,
+        320
       ],
       "FISH_PER_TILE": {
         "lake": [

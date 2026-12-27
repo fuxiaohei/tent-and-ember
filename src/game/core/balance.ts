@@ -167,13 +167,13 @@ export const DEPOSIT_TUNING: DepositTuning = {
 export const WOOD_PER_TREE: readonly [number, number] = [30, 40]
 
 /** 每块石头出多少石头：[下限, 上限] 闭区间 */
-export const STONE_PER_ROCK: readonly [number, number] = [120, 150]
+export const STONE_PER_ROCK: readonly [number, number] = [60, 90]
 
 /** 一格黏土矿点出多少黏土：[下限, 上限] 闭区间 */
 export const CLAY_PER_DEPOSIT: readonly [number, number] = [100, 200]
 
 /** 一格铁矿点出多少铁矿石：[下限, 上限] 闭区间 */
-export const IRON_ORE_PER_DEPOSIT: readonly [number, number] = [120, 150]
+export const IRON_ORE_PER_DEPOSIT: readonly [number, number] = [240, 320]
 
 /** 一格鱼的上限：[下限, 上限] 闭区间；没登记的地形没鱼 */
 export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {

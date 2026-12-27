@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TERRAIN_KINDS } from '@src/game/core/balance'
-import { localKey, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, localKey, type TileCoord } from '@src/game/core/hex/coords'
 import {
   MAX_FRAME,
   MAX_TIER,
@@ -107,7 +107,7 @@ describe('大图的资源', () => {
     }
   })
 
-  it('羊圈只在扩大环：起始窗没有，每个扩大环保证有一个，圈不跨环', () => {
+  it('羊圈按区：起始窗没有，第一环一群、外环两群，圈不跨环、互不相接', () => {
     const key = (cell: TileCoord): number => localKey(MAX_FRAME, cell.col, cell.row)
     for (const terrain of TERRAIN_KINDS) {
       const land = buildGrandLand({ seed: 7, terrain })
@@ -116,12 +116,23 @@ describe('大图的资源', () => {
         const ring = ringCells(tier)
         return land.pens.filter((pen) => pen.cells.every((cell) => ring.has(key(cell))))
       })
+      // 两群圈最近的格至少差三格（选址时中间留了两格缓冲）
+      let nearest = Number.POSITIVE_INFINITY
+      for (const pen of land.pens) {
+        for (const other of land.pens) {
+          if (pen === other) continue
+          for (const cell of pen.cells) {
+            for (const near of other.cells) nearest = Math.min(nearest, hexDistance(cell, near))
+          }
+        }
+      }
       expect({
         terrain,
         inStart: land.pens.some((pen) => pen.cells.some((cell) => start.has(key(cell)))),
-        everyRing: rings.every((pens) => pens.length >= 1),
+        perRing: rings.map((pens) => pens.length),
         onlyInRings: land.pens.length === rings.reduce((sum, pens) => sum + pens.length, 0),
-      }).toEqual({ terrain, inStart: false, everyRing: true, onlyInRings: true })
+        apart: nearest >= 3,
+      }).toEqual({ terrain, inStart: false, perRing: [1, 2], onlyInRings: true, apart: true })
     }
   })
 })

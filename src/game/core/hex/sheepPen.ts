@@ -164,9 +164,12 @@ function boundaryOf(
   return { fence, trees, internal, dense }
 }
 
+/** 没有先占的格 */
+const NO_TAKEN: ReadonlySet<number> = new Set()
+
 /**
  * 指定区域里找一片贴树林的草地：圈要实心、树在一侧、其余边能围栏，尽量靠近这片区域中间。
- * `relaxed` = 不要求贴树林（树边可以一条都没有），只求圈立得起来。
+ * `relaxed` = 不要求贴树林（树边可以一条都没有），只求圈立得起来；`taken` = 被别的圈占掉的格，不参与选址。
  */
 export function buildSheepPen(
   seed: number,
@@ -174,6 +177,7 @@ export function buildSheepPen(
   region: ReadonlySet<number>,
   frame: TileFrame = MAX_FRAME,
   relaxed = false,
+  taken: ReadonlySet<number> = NO_TAKEN,
 ): SheepPen | null {
   /** 这片区域里站得住羊的格子；顺手算这片区域的中心，选址时偏向它 */
   const pasture = new Set<number>()
@@ -185,12 +189,13 @@ export function buildSheepPen(
       const coord = { col, row }
       const tile = tiles.get(coord)
       if (tile === undefined || !tile.inside) continue
-      if (!region.has(keyOf(frame, coord))) continue
+      const key = keyOf(frame, coord)
+      if (!region.has(key)) continue
       islandCells++
       const center = tileCenter(col, row)
       sumX += center.x
       sumZ += center.z
-      if (isPasture(tile)) pasture.add(keyOf(frame, coord))
+      if (isPasture(tile) && !taken.has(key)) pasture.add(key)
     }
   }
   if (islandCells === 0 || pasture.size === 0) return null

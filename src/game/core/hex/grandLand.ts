@@ -5,10 +5,10 @@
  * 地形**按区合成**：起始窗与每个扩大环各自长一份「一小张图」的湖 / 林 / 石，
  * 不是把一张大图线性摊开。挖湖守「整块地要连通」，环带区窄，可能整区没有湖。
  * 矿点只在扩大环（起始窗外圈起）：每环一片黏土贴湖岸、一片铁借石滩 —— 扩大就有。
- * 羊圈同理：只在扩大环，每环一个，起始窗不放。
+ * 羊圈同理：起始窗不放，第一环一群、外环两群。
  */
 import { TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
-import { inFrame, localKey, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
+import { inFrame, localKey, neighbors, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
@@ -43,25 +43,57 @@ export interface GrandLand {
 const PEN_SEED_TRIES = 4
 const PEN_SEED_SALT = 0x51ee5
 
-/** 一个扩大环里的羊圈：找不到贴树林的草地就换种子，最后放宽条件兜底 */
+/** 每个区放几群羊圈：起始窗不放，第一环一群、外环两群 */
+const PENS_PER_REGION: readonly number[] = [0, 1, 2]
+
+/** 一群圈占的格连四周缓冲：下一群至少隔两格，不贴着上一群 */
+const PEN_GAP = 2
+
+/** 一个区里的第 slot 群羊圈：找不到贴树林的草地就换种子，最后放宽条件兜底 */
 function ringSheepPen(
   seed: number,
   tiles: TileMap,
   region: ReadonlySet<number>,
   frame: TileFrame,
   ring: number,
+  slot: number,
+  taken: ReadonlySet<number>,
 ): SheepPen | null {
   for (let attempt = 0; attempt < PEN_SEED_TRIES; attempt++) {
-    const pen = buildSheepPen(mixSeed(seed, PEN_SEED_SALT, ring, attempt), tiles, region, frame)
+    const pen = buildSheepPen(
+      mixSeed(seed, PEN_SEED_SALT, ring, slot, attempt),
+      tiles,
+      region,
+      frame,
+      false,
+      taken,
+    )
     if (pen !== null) return pen
   }
   return buildSheepPen(
-    mixSeed(seed, PEN_SEED_SALT, ring, PEN_SEED_TRIES),
+    mixSeed(seed, PEN_SEED_SALT, ring, slot, PEN_SEED_TRIES),
     tiles,
     region,
     frame,
     true,
+    taken,
   )
+}
+
+/** 把这群圈的格与四周 `PEN_GAP` 格的缓冲记进 taken */
+function markTaken(taken: Set<number>, cells: readonly TileCoord[], frame: TileFrame): void {
+  let frontier = [...cells]
+  for (let step = 0; step <= PEN_GAP; step++) {
+    const next: TileCoord[] = []
+    for (const at of frontier) {
+      if (!inFrame(frame, at.col, at.row)) continue
+      const key = localKey(frame, at.col, at.row)
+      if (taken.has(key)) continue
+      taken.add(key)
+      next.push(...neighbors(at.col, at.row))
+    }
+    frontier = next
+  }
 }
 
 /** 三个区：起始窗、每个扩大环 —— 各自都在岛上 */
@@ -138,11 +170,16 @@ export function buildGrandLand(options: GrandLandOptions): GrandLand {
     depositElements.set(tileKey(deposit), deposit.kind)
   }
   const tiles = buildTileMap(frame, terrain, covers, depositElements)
-  // 羊圈只在扩大环：每环一个，起始窗不放（羊圈是扩出来的）
+  // 羊圈按区合成：起始窗不放（羊圈是扩出来的），第一环一群、外环两群
   const pens: SheepPen[] = []
-  for (let index = 1; index < regions.length; index++) {
-    const pen = ringSheepPen(options.seed, tiles, regions[index]!, frame, index)
-    if (pen !== null) pens.push(pen)
+  const taken = new Set<number>()
+  for (const [index, count] of PENS_PER_REGION.entries()) {
+    for (let slot = 0; slot < count; slot++) {
+      const pen = ringSheepPen(options.seed, tiles, regions[index]!, frame, index, slot, taken)
+      if (pen === null) continue
+      pens.push(pen)
+      markTaken(taken, pen.cells, frame)
+    }
   }
   return {
     grid,
