@@ -46,6 +46,11 @@ export function isStoneElement(element: GroundElement | undefined): boolean {
   return element === 'many-stones' || element === 'few-stones'
 }
 
+/** 黏土矿 / 铁矿，格子上是矿堆 */
+export function isDepositElement(element: GroundElement | undefined): boolean {
+  return element === 'clay' || element === 'iron-ore'
+}
+
 export interface TileMap {
   /** 按坐标取这一格的数据；帧外返回 undefined */
   get(coord: TileCoord): TileInfo | undefined

@@ -505,7 +505,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       // 点在干活的格 = 召回（人放掉、带货回家放下、进度留格），卡照常弹出来看读数
       const working = taskAt(tasks, coord)
       if (working !== undefined && working.villagerId !== null) {
-        const change = recallWork(villagers, workers, tasks, working.villagerId)
+        const change = recallWork(villagers, workers, tasks, world(), working.villagerId)
         workers = change.workers
         tasks = change.tasks
         syncVillagers()
@@ -533,7 +533,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       return true
     },
     recall(villagerId: number): void {
-      const change = recallWork(villagers, workers, tasks, villagerId)
+      const change = recallWork(villagers, workers, tasks, world(), villagerId)
       if (change.workers === workers && change.tasks === tasks) return
       workers = change.workers
       tasks = change.tasks

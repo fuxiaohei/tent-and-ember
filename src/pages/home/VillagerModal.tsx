@@ -26,13 +26,13 @@ export function VillagerModal(props: VillagerModalProps) {
   const statusOf = (villager: VillagerView): string => {
     if (villager.phase === 'haul') return strings.villagers.statusHaul
     if (villager.phase === 'commute') return strings.villagers.statusCommute
-    if (villager.phase === 'work' && villager.resource !== null && villager.target !== null) {
+    if (!villager.out) return strings.villagers.statusResting
+    if (villager.resource !== null && villager.target !== null) {
       return strings.villagers.statusWorking(
         strings.works.name[villager.resource],
         strings.villagers.at(villager.target.col, villager.target.row),
       )
     }
-    if (!villager.out) return strings.villagers.statusResting
     return villager.resource !== null
       ? strings.villagers.statusWaiting(strings.works.name[villager.resource])
       : strings.villagers.statusWandering

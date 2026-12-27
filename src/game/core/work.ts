@@ -22,6 +22,8 @@ import {
   type GatherWorld,
 } from '@src/game/core/gather'
 import { hexDistance, type TileCoord } from '@src/game/core/hex/coords'
+import { shortestWalk } from '@src/game/core/hex/reach'
+import type { TileMap } from '@src/game/core/hex/tiles'
 import {
   addStock,
   EMPTY_RESOURCES,
@@ -71,9 +73,10 @@ export function idleWorkers(villagers: readonly Villager[]): readonly WorkerStat
   }))
 }
 
-/** 一段路走多久（游戏秒）：按格数 */
-function travelSeconds(from: TileCoord, to: TileCoord): number {
-  return hexDistance(from, to) * TRAVEL_GAME_SECONDS_PER_TILE
+/** 一段路走多久（游戏秒）：按路网步数（绕开林石水）；没路（不该发生）按直线兜底 */
+function travelSeconds(from: TileCoord, to: TileCoord, tiles: TileMap): number {
+  const steps = shortestWalk(from, [to], tiles).length - 1
+  return (steps > 0 ? steps : hexDistance(from, to)) * TRAVEL_GAME_SECONDS_PER_TILE
 }
 
 function secondsOfDay(seconds: number): number {
@@ -141,7 +144,7 @@ export function setWork(
       worker.phase === 'haul'
         ? worker.legLeft
         : homeFirst && current !== undefined
-          ? travelSeconds(current.target, villager.home)
+          ? travelSeconds(current.target, villager.home, world.tiles)
           : 0,
   }
   return { workers: withWorker(workers, villagerId, next), tasks: nextTasks }
@@ -154,6 +157,7 @@ export function recallWork(
   villagers: readonly Villager[],
   workers: readonly WorkerState[],
   tasks: readonly GatherTask[],
+  world: GatherWorld,
   villagerId: number,
 ): WorkChange {
   const villager = villagers.find((item) => item.id === villagerId)
@@ -168,7 +172,7 @@ export function recallWork(
         ...worker,
         work: null,
         phase: 'haul',
-        legLeft: current === undefined ? 0 : travelSeconds(current.target, villager.home),
+        legLeft: current === undefined ? 0 : travelSeconds(current.target, villager.home, world.tiles),
       }
     : { ...worker, work: null }
   return { workers: withWorker(workers, villagerId, next), tasks: free }
@@ -204,7 +208,7 @@ export function stepWork(
           continue
         }
         if (!workAt(t)) {
-          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home) }
+          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home, nextWorld.tiles) }
           continue
         }
         const end = workEndAfter(t)
@@ -214,7 +218,7 @@ export function stepWork(
         const chunk = Math.min(to - t, end - t, room * perPoint, left * perPoint)
         if (chunk <= 0) {
           // 贴边兜底：装满 / 采完的判定归下一轮，人先回家
-          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home) }
+          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home, nextWorld.tiles) }
           continue
         }
         const points = Math.min(gatherPointsBetween(task.resource, t, t + chunk, rate), room, left)
@@ -233,13 +237,13 @@ export function stepWork(
           // 采完一格：同工换次近的格，带着半箱货直接去；没格就回家挂着
           const next = pickWorkTile(nextWorld, nextTasks, task.resource, villager.home, tier)
           if (next === null) {
-            w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home) }
+            w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home, nextWorld.tiles) }
           } else {
             nextTasks = attachTask(nextTasks, nextWorld, next, task.resource, villager.id)
-            w = { ...w, phase: 'commute', legLeft: travelSeconds(task.target, next) }
+            w = { ...w, phase: 'commute', legLeft: travelSeconds(task.target, next, nextWorld.tiles) }
           }
         } else if (w.carry >= VILLAGER_CARRY_POINTS || t >= end) {
-          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home) }
+          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home, nextWorld.tiles) }
         }
         continue
       }
@@ -271,7 +275,7 @@ export function stepWork(
         if (task === undefined) {
           nextTasks = attachTask(nextTasks, nextWorld, next, w.work, villager.id)
         }
-        w = { ...w, phase: 'commute', legLeft: travelSeconds(villager.home, next) }
+        w = { ...w, phase: 'commute', legLeft: travelSeconds(villager.home, next, nextWorld.tiles) }
         continue
       }
       if (w.phase === 'commute') {
@@ -281,7 +285,7 @@ export function stepWork(
           continue
         }
         if (!workAt(t)) {
-          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home) }
+          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home, nextWorld.tiles) }
           continue
         }
         const end = workEndAfter(t)
@@ -294,7 +298,7 @@ export function stepWork(
         }
         if (t >= end) {
           // 半路收工：掉头回家
-          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home) }
+          w = { ...w, phase: 'haul', legLeft: travelSeconds(task.target, villager.home, nextWorld.tiles) }
         }
         continue
       }
@@ -320,7 +324,7 @@ export function stepWork(
         t = to
         continue
       }
-      w = { ...w, phase: 'commute', legLeft: travelSeconds(villager.home, task.target) }
+      w = { ...w, phase: 'commute', legLeft: travelSeconds(villager.home, task.target, nextWorld.tiles) }
     }
     return w
   }

@@ -29,6 +29,7 @@ src/
     ├── core/                Rules and values: balance / resources / time / seasons and weather / snow / villagers / gather / work;
     │                        core/hex/ is the hex map (shape / terrain / trees / rocks / fish / deposits / tiles)
     │                        core/hex/grandLand.ts composes the whole 2×2 map by region; core/hex/expand.ts is the three-tier reveal
+    │                        core/hex/reach.ts is walkability (water / trees / rocks / mines block) and shortest-walk routing
     ├── models/              Geometry and placement (data only): kit / parts / terrain / nature / villager
     ├── render/              Materials, scene layers and presentation parameters
     └── driver.ts            Driver layer: land + scene + world clock + gather settlement (the UI's only interface)

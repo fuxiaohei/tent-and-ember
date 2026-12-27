@@ -213,8 +213,8 @@ describe('lite 驱动', () => {
   it('夜里不产：下班带货回家放下，之后到天亮库存不动', () => {
     const { driver } = driverOf()
     expect(driver.assignWork(0, 'stone')).toBe(true)
-    // 8:00→21:00：白天干活搬几趟，19:00 那趟把手头的货也放回家
-    driver.step(13 * REAL_SECONDS_PER_GAME_HOUR)
+    // 8:00→23:00：白天干活搬几趟，19:00 那趟把手头的货也放回家（石场绕路远，给足落点）
+    driver.step(15 * REAL_SECONDS_PER_GAME_HOUR)
     const afterWork = driver.view().stock.stone
     expect(afterWork).toBeGreaterThan(0)
     // 21:00→次日 6:00：夜里一动不动

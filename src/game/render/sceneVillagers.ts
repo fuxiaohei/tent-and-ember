@@ -11,7 +11,8 @@ import {
   type BufferGeometry,
   type Scene,
 } from 'three/webgpu'
-import { sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import { sameCoord, tileAt, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import { shortestWalk } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { GatherResource } from '@src/game/core/resources'
 import type { WorkPhase } from '@src/game/core/work'
@@ -136,6 +137,33 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return { x: center.x + offset.x, z: center.z + offset.z, yaw: offset.yaw }
   }
 
+  /** 每人剩下的路点：走完一段接着下一段，走完整条才落姿态 */
+  const trails = new Map<number, { x: number; z: number; yaw: number }[]>()
+
+  /**
+   * 走向站位：沿可达空地走折线（林 / 石 / 水绕开），最后一段迈进站位；
+   * 没路（不该发生）直连。逐段走，段与段之间不落姿态。
+   */
+  const walkTrail = (
+    walker: Walker,
+    goal: TileCoord,
+    spot: { x: number; z: number; yaw: number },
+  ): void => {
+    const path = shortestWalk(tileAt(walker.x, walker.z), [goal], tiles)
+    const hops = path.slice(1, -1).map((coord) => {
+      const center = tileCenter(coord.col, coord.row)
+      return { x: center.x, z: center.z, yaw: 0 }
+    })
+    hops.push(spot)
+    for (let index = 0; index < hops.length - 1; index++) {
+      const leg = hops[index]!
+      const to = hops[index + 1]!
+      leg.yaw = Math.atan2(to.x - leg.x, to.z - leg.z)
+    }
+    trails.set(walker.id, hops.slice(1))
+    walkTo(walker, hops[0] ?? spot)
+  }
+
   /** 这份快照该去哪：在格上采 / 走向格子都去工位，搬货回家到门口，天黑回门口，闲着在营地周围逛 */
   const spotOf = (pose: VillagerPose, walker: Walker): { x: number; z: number; yaw: number } => {
     if (!pose.out) return doorSpot()
@@ -241,7 +269,14 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         } else {
           kit.swapTool(walker, 'idle')
         }
-        walkTo(walker, spot)
+        // 闲逛只走邻格，直走；上工 / 搬运 / 回家沿路网绕开林石水
+        if (pose.out && pose.phase === 'off') {
+          walkTo(walker, spot)
+        } else {
+          const goal =
+            pose.target !== null && pose.out && pose.phase !== 'haul' ? pose.target : pose.home
+          walkTrail(walker, goal, spot)
+        }
       }
     },
     advance(scaledSeconds: number): boolean {
@@ -284,6 +319,13 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             walker.z = walker.to.z
             walker.yaw = walker.toYaw
             walker.group.rotation.y = walker.yaw
+            // 这条路还没走完：接着走下一段，走完整条才落姿态
+            const next = trails.get(walker.id)?.shift()
+            if (next !== undefined) {
+              walkTo(walker, next)
+              active = true
+              continue
+            }
             const route = routes.get(walker.id)
             settleMode(walker, {
               id: walker.id,

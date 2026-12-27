@@ -10,12 +10,13 @@ import {
 } from '@src/game/core/balance'
 import { workSecondsBetween } from '@src/game/core/gameTime'
 import {
-  hexDistance,
+  neighbors,
   sameCoord,
   tileKey,
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { tierFrame } from '@src/game/core/hex/expand'
+import { walkDistances } from '@src/game/core/hex/reach'
 import type { FishStock } from '@src/game/core/hex/fish'
 import { withFishCurrent } from '@src/game/core/hex/fish'
 import {
@@ -88,9 +89,9 @@ export function gatherPointsBetween(
 }
 
 /**
- * 自动选格：这一工种离家最近的可采格 —— 有主的格跳过（一格一人），
- * 召回留下的空进度格可选（接着采）。候选只看当前档位露出的格；
- * 没得采交回 `null`。同距按 row、col 定序。
+ * 自动选格：这一工种**走路最近**的可采格 —— 有主的格跳过（一格一人），
+ * 召回留下的空进度格可选（接着采），被地形围住、从家走不到的格不选。
+ * 候选只看当前档位露出的格；没得采交回 `null`。同路距按 row、col 定序。
  */
 export function pickWorkTile(
   world: GatherWorld,
@@ -100,6 +101,7 @@ export function pickWorkTile(
   tier: number,
 ): TileCoord | null {
   const window = tierFrame(tier)
+  const distances = walkDistances(home, world.tiles)
   let picked: TileCoord | null = null
   let pickedDist = 0
   for (let row = window.y; row < window.y + window.rows; row++) {
@@ -108,14 +110,20 @@ export function pickWorkTile(
       if (gatherResourceAt(world, coord) !== resource) continue
       const resting = taskAt(tasks, coord)
       if (resting !== undefined && resting.villagerId !== null) continue
-      const dist = hexDistance(home, coord)
+      // 可达：工位从家走得到 —— 至少一侧的空地邻格走得到，最后一步踏进工位
+      let approach = Infinity
+      for (const next of neighbors(coord.col, coord.row)) {
+        const distance = distances.get(tileKey(next))
+        if (distance !== undefined && distance + 1 < approach) approach = distance + 1
+      }
+      if (!Number.isFinite(approach)) continue
       const nearer =
         picked === null ||
-        dist < pickedDist ||
-        (dist === pickedDist && (row < picked.row || (row === picked.row && col < picked.col)))
+        approach < pickedDist ||
+        (approach === pickedDist && (row < picked.row || (row === picked.row && col < picked.col)))
       if (nearer) {
         picked = coord
-        pickedDist = dist
+        pickedDist = approach
       }
     }
   }

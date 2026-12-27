@@ -118,6 +118,24 @@ describe('自动选格', () => {
     )
     expect(pickWorkTile(dry, [], 'fish', camp, MAX_TIER)).toBeNull()
   })
+
+  it('被地形围住的近格不选：可达的远格顶上', () => {
+    // (2,0) 是湖但被林子围死；(6,0) 是湖，岸边走得到
+    const walled = worldOf(
+      {
+        '1,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '2,0': { inside: true, terrain: 'lake' },
+        '3,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '1,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '2,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '3,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '6,0': { inside: true, terrain: 'lake' },
+      },
+      {},
+      { '2,0': { cap: 80, current: 80 }, '6,0': { cap: 80, current: 80 } },
+    )
+    expect(pickWorkTile(walled, [], 'fish', camp, MAX_TIER)).toEqual({ col: 6, row: 0 })
+  })
 })
 
 describe('格上账：砍倒 ≠ 入库', () => {
