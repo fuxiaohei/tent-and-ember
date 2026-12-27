@@ -1,21 +1,34 @@
 /**
- * 资源图标：木头 / 石头 / 鱼，地块卡的资源读数用。
+ * 资源图标：8 种资源的彩色小图标，库存卡与地块卡共用同一份映射。
  */
 import type { Component } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
-import { IconFish, IconStone, IconWood, type IconProps } from '@src/ui/icons'
+import type { ResourceKind } from '@src/game/core/resources'
+import {
+  IconClay,
+  IconCloth,
+  IconCoin,
+  IconFish,
+  IconMetal,
+  IconPlank,
+  IconStone,
+  IconWood,
+  type IconProps,
+} from '@src/ui/icons'
 
-/** 地块卡上会摆图标的资源种类 */
-export type ResourceIconKind = 'wood' | 'stone' | 'fish'
-
-const ICONS: Record<ResourceIconKind, Component<IconProps>> = {
+const ICONS: Record<ResourceKind, Component<IconProps>> = {
   wood: IconWood,
   stone: IconStone,
   fish: IconFish,
+  plank: IconPlank,
+  cloth: IconCloth,
+  coin: IconCoin,
+  clay: IconClay,
+  iron: IconMetal,
 }
 
 export function ResourceIcon(props: {
-  readonly kind: ResourceIconKind
+  readonly kind: ResourceKind
   readonly size?: number
 }) {
   return <Dynamic component={ICONS[props.kind]} size={props.size ?? 16} />

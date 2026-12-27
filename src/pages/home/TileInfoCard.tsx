@@ -5,7 +5,8 @@
 import { Show, type JSX } from 'solid-js'
 import type { TileSelection } from '@src/game/driver'
 import { strings } from '@src/strings'
-import { ResourceIcon, type ResourceIconKind } from '@src/ui/resourceIcon'
+import { ResourceIcon } from '@src/ui/resourceIcon'
+import type { ResourceKind } from '@src/game/core/resources'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
 function ResourceItem(props: {
@@ -38,7 +39,7 @@ interface TileInfoCardProps extends TileSelection {
 }
 
 export function TileInfoCard(props: TileInfoCardProps) {
-  const resourceItem = (kind: ResourceIconKind, value: number, cap?: number): JSX.Element => (
+  const resourceItem = (kind: ResourceKind, value: number, cap?: number): JSX.Element => (
     <ResourceItem
       name={strings.resources.name[kind]}
       value={value}

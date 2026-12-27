@@ -2,7 +2,7 @@
  * 图标原子：24×24 线性图标。
  *
  * 工具 / 状态图标描边走 `currentColor`，颜色不写死在这里 —— 由外层按钮的 `color` 给；
- * 资源图标（木头 / 石头 / 鱼）自带浅填充 + 深一档描边。
+ * 资源图标（木头 / 石头 / 鱼 / 黏土 / 铁 / 木板 / 布 / 金币）自带浅填充 + 深一档描边。
  */
 import type { JSX } from 'solid-js'
 
@@ -314,6 +314,72 @@ export function IconFish(props: IconProps) {
         stroke-linejoin="round"
       />
       <circle cx="7.5" cy="10.8" r="1" fill="#2c4a5e" stroke="none" />
+    </IconBase>
+  )
+}
+
+/** 黏土：暖色土丘 + 干裂纹 */
+export function IconClay(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path
+        d="M4 18.5c.4-4.6 3.4-7.5 8-7.5s7.6 2.9 8 7.5z"
+        fill="#c98b5e"
+        stroke="#8c5a35"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <path d="M8 13.7c2.2-1.3 4.8-1.4 7.8-.2" stroke="#8c5a35" stroke-width="1.2" />
+      <path d="M10.5 10.4c1.1-.5 2.3-.7 3.5-.5" stroke="#e8bd8d" stroke-width="1.2" />
+      <path d="M8.5 18.5h7" stroke="#70503b" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 铁：两块铁锭，深浅各一 */
+export function IconMetal(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="4.6" y="16.2" width="14.8" height="3.8" rx="1" fill="#6d7783" stroke="#4c5560" stroke-width="1.5" />
+      <rect x="7.6" y="10.2" width="8.8" height="3.8" rx="1" fill="#89939f" stroke="#4c5560" stroke-width="1.5" />
+      <path d="M9 12.1h6" stroke="#4c5560" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 木板：两块叠放的板 */
+export function IconPlank(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="3" y="12.4" width="18" height="6.6" rx="1.6" fill="#d8ab72" stroke="#8c6239" stroke-width="1.5" />
+      <path d="M6 15.7h4M13 15.7h5" stroke="#8c6239" stroke-width="1.2" stroke-linecap="round" />
+      <rect x="3" y="5" width="18" height="6.6" rx="1.6" fill="#e8cd9e" stroke="#8c6239" stroke-width="1.5" />
+      <path d="M8 8.3h5M15.5 8.3h2.5" stroke="#8c6239" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 布：两匹叠好的靛青布，布边压一道亚麻色织纹 */
+export function IconCloth(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="3.2" y="11.2" width="17.6" height="8.2" rx="1.8" fill="#4f6f8f" stroke="#334b63" stroke-width="1.5" />
+      <path d="M3.8 14.4h16.4" stroke="#eadcba" stroke-width="1.4" />
+      <path d="M3.8 17h16.4" stroke="#3d5873" stroke-width="1.1" />
+      <rect x="5" y="5.2" width="14.6" height="6.4" rx="1.6" fill="#6485a8" stroke="#334b63" stroke-width="1.5" />
+      <path d="M5.6 8.4h13.4" stroke="#eadcba" stroke-width="1.4" />
+      <path d="M17.4 5.4c1.7.2 2.4 1.3 2.1 2.7-.2 1.1-1 1.9-2 2.2" fill="none" stroke="#334b63" stroke-width="1.4" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 金币：外圈 + 内圈 + 一颗小星 */
+export function IconCoin(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <circle cx="12" cy="12" r="8.2" fill="#f6c453" stroke="#b9863f" stroke-width="1.5" />
+      <circle cx="12" cy="12" r="4.8" fill="#f9d98c" stroke="#b9863f" stroke-width="1.2" />
+      <path d="M12 9.6l.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" fill="#b9863f" stroke="none" />
     </IconBase>
   )
 }
