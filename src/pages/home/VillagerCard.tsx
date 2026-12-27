@@ -10,6 +10,8 @@ import { IconHammer, IconIdle, IconPerson } from '@src/ui/icons'
 interface VillagerCardProps {
   /** 村民现状：算汇总 */
   readonly villagers: readonly VillagerView[]
+  /** 床位 = 人口上限 */
+  readonly housing: number
   /** 点开人物 modal */
   readonly onOpen: () => void
 }
@@ -34,7 +36,10 @@ export function VillagerCard(props: VillagerCardProps) {
             <span class="home_res-icon">
               <IconPerson size={20} />
             </span>
-            <span class="home_res-value">{props.villagers.length}</span>
+            {/* 人口 / 床位：超员前先盖居所 */}
+            <span class="home_res-value">
+              {props.villagers.length}/{props.housing}
+            </span>
           </span>
         </span>
         <span class="home_rescard-sep" aria-hidden="true" />

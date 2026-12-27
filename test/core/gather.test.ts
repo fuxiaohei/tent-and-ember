@@ -64,12 +64,12 @@ describe('自动选格', () => {
   })
 
   it('离家最近的可采格先选；有主的格跳过、召回留下的空进度格可选', () => {
-    expect(pickWorkTile(world, [], 'fish', camp, MAX_TIER)).toEqual({ col: 3, row: 0 })
+    expect(pickWorkTile(world, [], 'fish', camp, MAX_TIER, [camp])).toEqual({ col: 3, row: 0 })
     const busy: readonly GatherTask[] = [
       { villagerId: 0, target: { col: 3, row: 0 }, resource: 'fish', amount: 80, taken: 0 },
     ]
-    expect(pickWorkTile(world, busy, 'fish', camp, MAX_TIER)).toEqual({ col: 6, row: 0 })
-    expect(pickWorkTile(world, recallGather(busy, 0), 'fish', camp, MAX_TIER)).toEqual({
+    expect(pickWorkTile(world, busy, 'fish', camp, MAX_TIER, [camp])).toEqual({ col: 6, row: 0 })
+    expect(pickWorkTile(world, recallGather(busy, 0), 'fish', camp, MAX_TIER, [camp])).toEqual({
       col: 3,
       row: 0,
     })
@@ -85,13 +85,14 @@ describe('自动选格', () => {
       },
       { trees: [tree(2, 0, 30), tree(1, 1, 30), tree(0, 2, 30)] },
     )
-    const first = pickWorkTile(tied, [], 'wood', camp, MAX_TIER)!
+    const first = pickWorkTile(tied, [], 'wood', camp, MAX_TIER, [camp])!
     const second = pickWorkTile(
       tied,
       [{ villagerId: 0, target: first, resource: 'wood', amount: 30, taken: 0 }],
       'wood',
       camp,
       MAX_TIER,
+      [camp],
     )!
     const third = pickWorkTile(
       tied,
@@ -102,6 +103,7 @@ describe('自动选格', () => {
       'wood',
       camp,
       MAX_TIER,
+      [camp],
     )!
     expect([first, second, third]).toMatchObject([
       { col: 2, row: 0 },
@@ -116,7 +118,7 @@ describe('自动选格', () => {
       {},
       { '3,0': { cap: 80, current: 0 } },
     )
-    expect(pickWorkTile(dry, [], 'fish', camp, MAX_TIER)).toBeNull()
+    expect(pickWorkTile(dry, [], 'fish', camp, MAX_TIER, [camp])).toBeNull()
   })
 
   it('被地形围住的近格不选：可达的远格顶上', () => {
@@ -134,7 +136,34 @@ describe('自动选格', () => {
       {},
       { '2,0': { cap: 80, current: 80 }, '6,0': { cap: 80, current: 80 } },
     )
-    expect(pickWorkTile(walled, [], 'fish', camp, MAX_TIER)).toEqual({ col: 6, row: 0 })
+    expect(pickWorkTile(walled, [], 'fish', camp, MAX_TIER, [camp])).toEqual({ col: 6, row: 0 })
+  })
+})
+
+describe('采集范围 8 格', () => {
+  /** home (0,0)：近木 2 格、远木 12 格、远鱼 (10,2) —— 8 格内只够得着近的 */
+  const infos: Record<string, TileInfo> = {
+    '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+    '12,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+    '10,2': { inside: true, terrain: 'lake' },
+  }
+  const world = worldOf(
+    infos,
+    { trees: [tree(2, 0, 30), tree(12, 0, 30)] },
+    { '10,2': { cap: 80, current: 80 } },
+  )
+  const taken: readonly GatherTask[] = [
+    { villagerId: 0, target: { col: 2, row: 0 }, resource: 'wood', amount: 30, taken: 0 },
+  ]
+
+  it('8 格内才可派；建了工位锚点远处那片才进候选（每种各扩各的）', () => {
+    expect({
+      near: pickWorkTile(world, [], 'wood', camp, MAX_TIER, [camp])?.col,
+      outOfRange: pickWorkTile(world, taken, 'wood', camp, MAX_TIER, [camp]),
+      extended: pickWorkTile(world, taken, 'wood', camp, MAX_TIER, [camp, { col: 11, row: 0 }])?.col,
+      fish: pickWorkTile(world, [], 'fish', camp, MAX_TIER, [camp]),
+      fishByFishery: pickWorkTile(world, [], 'fish', camp, MAX_TIER, [camp, { col: 9, row: 2 }])?.col,
+    }).toEqual({ near: 2, outOfRange: null, extended: 12, fish: null, fishByFishery: 10 })
   })
 })
 
@@ -152,7 +181,7 @@ describe('湖面结冰', () => {
     expect({
       fish: gatherResourceAt(frozen, { col: 3, row: 0 }),
       wood: gatherResourceAt(frozen, { col: 2, row: 0 }),
-      picked: pickWorkTile(frozen, [], 'fish', camp, MAX_TIER),
+      picked: pickWorkTile(frozen, [], 'fish', camp, MAX_TIER, [camp]),
       thawed: gatherResourceAt(worldOf(infos, props, fish), { col: 3, row: 0 }),
     }).toEqual({ fish: null, wood: 'wood', picked: null, thawed: 'fish' })
   })

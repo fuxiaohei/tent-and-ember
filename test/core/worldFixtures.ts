@@ -2,7 +2,7 @@
  * 采集测试共用的假世界：地面铺草 + 只装关心格子的格子表 + 树石鱼。
  */
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
-import type { GatherWorld } from '@src/game/core/gather'
+import type { GatherWorld, WorkBounds } from '@src/game/core/gather'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { FishStock } from '@src/game/core/hex/fish'
 import { shortestWalk } from '@src/game/core/hex/reach'
@@ -75,3 +75,9 @@ export function worldOf(
     frozen,
   }
 }
+
+/** 营地当唯一锚点与放下点的派工范围 */
+export const boundsOf = (camp: TileCoord): WorkBounds => ({
+  anchors: { wood: [camp], stone: [camp], fish: [camp] },
+  drops: [camp],
+})

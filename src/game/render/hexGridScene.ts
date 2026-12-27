@@ -51,6 +51,7 @@ import { createCloudLayer } from '@src/game/render/sceneClouds'
 import { createFogLayer } from '@src/game/render/sceneFog'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 import { createSheepPenLayer, type SheepPenLayer } from '@src/game/render/sceneSheepPen'
+import { createBuildingLayer, type BuildingPose } from '@src/game/render/sceneBuildings'
 import { createVillagerLayer, type VillagerPose } from '@src/game/render/sceneVillagers'
 
 /** 线色与影色按昼夜色调乘：白天是原色，夜里一起压暗 */
@@ -73,6 +74,8 @@ export interface HexGridSceneOptions {
   readonly tiles: TileMap
   /** 树与石头的位置 */
   readonly props: MapProps
+  /** 营地那一格：帐篷摆它心上 */
+  readonly camp: TileCoord
   /** 积雪上下文：缺省无雪 */
   readonly snow?: SnowCoverStamp
   /** 点击地块时回调；`null` 表示点到空白 */
@@ -106,6 +109,8 @@ export interface HexGridScene {
   setSheepPens(pens: readonly SheepPen[]): void
   /** 同步村民：目标格变了就走过去 / 走回来 */
   setVillagers(list: readonly VillagerPose[]): void
+  /** 同步建筑：成形的按格摆件 */
+  setBuildings(list: readonly BuildingPose[]): void
   /** 同步积雪上下文：雪量变了逐件重上色（直切，布局与 draw call 不变） */
   setSnow(next: SnowCoverStamp): void
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
@@ -295,7 +300,15 @@ export async function createHexGridScene(
   const selection = createSelection({ scene, rig, ringGeometry })
 
   // —— 村民：营地与工位之间走位，姿态跟场景钟 ——
-  const villagerLayer = createVillagerLayer({ scene, sceneTint, sceneTime, tiles: liveTiles })
+  const villagerLayer = createVillagerLayer({
+    scene,
+    sceneTint,
+    sceneTime,
+    tiles: liveTiles,
+    camp: options.camp,
+  })
+  // —— 建筑：成形的建成件按格摆一份 ——
+  const buildingLayer = createBuildingLayer({ scene, sceneTint, sceneTime })
 
   /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
   let shownSeconds = Number.NaN
@@ -323,6 +336,7 @@ export async function createHexGridScene(
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
     villagerLayer.setNight(nightness)
+    buildingLayer.setNight(nightness)
     renderer.setClearColor(NIGHT_SKY, nightness)
     dayDirty = true
   }
@@ -475,6 +489,10 @@ export async function createHexGridScene(
       villagerLayer.setVillagers(list)
       render()
     },
+    setBuildings(list: readonly BuildingPose[]): void {
+      buildingLayer.setBuildings(list)
+      render()
+    },
     setSnow(next: SnowCoverStamp): void {
       if (
         next.level === currentSnow.level &&
@@ -576,6 +594,7 @@ export async function createHexGridScene(
       for (const layer of penLayers.values()) layer.dispose()
       penLayers.clear()
       villagerLayer.dispose()
+      buildingLayer.dispose()
       clouds.dispose()
       fog.dispose()
       weatherLayer.dispose()

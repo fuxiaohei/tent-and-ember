@@ -7,9 +7,11 @@
 import {
   GATHER_GAME_SECONDS_WORK,
   GATHER_HOURS,
+  GATHER_RANGE_TILES,
 } from '@src/game/core/balance'
 import { workSecondsBetween } from '@src/game/core/gameTime'
 import {
+  hexDistance,
   neighbors,
   sameCoord,
   tileKey,
@@ -44,6 +46,15 @@ export interface GatherWorld {
   readonly fish: ReadonlyMap<string, FishStock>
   /** 冬天湖面结冰：鱼格不可采 */
   readonly frozen: boolean
+}
+
+/**
+ * 派工的范围与放下点：每工种的工位锚点（营地 + 对应建筑）+
+ * 放下点（营地 + 仓库）。范围见 `GATHER_RANGE_TILES`。
+ */
+export interface WorkBounds {
+  readonly anchors: Readonly<Record<GatherResource, readonly TileCoord[]>>
+  readonly drops: readonly TileCoord[]
 }
 
 /** 这一格的鱼现值：没这一格就是 0 */
@@ -93,7 +104,8 @@ export function gatherPointsBetween(
 /**
  * 自动选格：这一工种**走路最近**的可采格 —— 有主的格跳过（一格一人），
  * 召回留下的空进度格可选（接着采），被地形围住、从家走不到的格不选。
- * 候选只看当前档位露出的格；没得采交回 `null`。同路距按 row、col 定序。
+ * 候选只看当前档位露出的格、且在某个工位锚点 `GATHER_RANGE_TILES` 格之内；
+ * 没得采交回 `null`。同路距按 row、col 定序。
  */
 export function pickWorkTile(
   world: GatherWorld,
@@ -101,6 +113,7 @@ export function pickWorkTile(
   resource: GatherResource,
   home: TileCoord,
   tier: number,
+  anchors: readonly TileCoord[],
 ): TileCoord | null {
   const window = tierFrame(tier)
   const distances = walkDistances(home, world.tiles)
@@ -110,6 +123,7 @@ export function pickWorkTile(
     for (let col = window.x; col < window.x + window.cols; col++) {
       const coord = { col, row }
       if (gatherResourceAt(world, coord) !== resource) continue
+      if (!inRange(anchors, coord)) continue
       const resting = taskAt(tasks, coord)
       if (resting !== undefined && resting.villagerId !== null) continue
       // 可达：工位从家走得到 —— 至少一侧的空地邻格走得到，最后一步踏进工位
@@ -130,6 +144,11 @@ export function pickWorkTile(
     }
   }
   return picked
+}
+
+/** 这一格在不在某个工位锚点的采集范围里（直线格数） */
+function inRange(anchors: readonly TileCoord[], coord: TileCoord): boolean {
+  return anchors.some((anchor) => hexDistance(anchor, coord) <= GATHER_RANGE_TILES)
 }
 
 /**

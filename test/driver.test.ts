@@ -308,4 +308,62 @@ describe('lite 驱动', () => {
       wood: 1000 - 3 * 4 * VILLAGER_FUEL_WOOD - 4 * VILLAGER_FUEL_WOOD * WINTER_FUEL_MULTIPLIER,
     })
   })
+
+  it('点格建造：扣料开工、进度推满成形，居所成形当天新人入住补满床位', () => {
+    const driver = createLiteDriver({ seed: 7, stock: resourceStockOf('400') })
+    // 起始窗里找一格空地：点到能盖为止
+    let spot: { col: number; row: number } | null = null
+    for (let row = 0; row < 30 && spot === null; row++) {
+      for (let col = 0; col < 24; col++) {
+        driver.select({ col, row })
+        if (driver.view().tile?.buildable) {
+          spot = { col, row }
+          break
+        }
+      }
+    }
+    expect(spot).not.toBeNull()
+    expect(driver.build(spot!, 'home')).toBe(true)
+    // 一格一座：同一格再盖拒绝
+    expect(driver.build(spot!, 'home')).toBe(false)
+    expect({
+      villagers: driver.view().villagers.length,
+      housing: driver.view().housing,
+    }).toEqual({ villagers: 4, housing: 4 })
+    // 工期 30 游戏分钟：推满成形，新人入住补满床位
+    driver.step(1.5 * REAL_SECONDS_PER_GAME_HOUR)
+    expect({
+      villagers: driver.view().villagers.length,
+      housing: driver.view().housing,
+    }).toEqual({ villagers: 8, housing: 8 })
+    // 还选着那格：卡上读到成形
+    expect(driver.view().tile?.building).toMatchObject({ kind: 'home', done: true })
+  })
+
+  it('目标齐了升营亮：点击开窗一圈、进 II 纪，再点不成', () => {
+    const driver = createLiteDriver({
+      seed: 7,
+      stock: { ...DEFAULT_STOCK, wood: 200, stone: 120 },
+    })
+    expect(driver.view().canPromote).toBe(false)
+    expect(driver.assignWork(0, 'wood')).toBe(true)
+    expect(driver.assignWork(1, 'stone')).toBe(true)
+    expect({
+      goals: driver.view().goals,
+      canPromote: driver.view().canPromote,
+    }).toEqual({
+      goals: { wood: true, stone: true, needs: true, crew: true },
+      canPromote: true,
+    })
+    expect({
+      era: driver.view().era,
+      tier: driver.view().tier,
+    }).toEqual({ era: 1, tier: 0 })
+    expect(driver.promote()).toBe(true)
+    expect({
+      era: driver.view().era,
+      tier: driver.view().tier,
+      again: driver.promote(),
+    }).toEqual({ era: 2, tier: 1, again: false })
+  })
 })

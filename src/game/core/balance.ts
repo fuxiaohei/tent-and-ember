@@ -14,8 +14,9 @@
 import type { MapSize } from '@src/game/core/hex/mapSize'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
-import type { GatherResource, ResourceStock } from '@src/game/core/resources'
+import type { GatherResource, ResourceKind, ResourceStock } from '@src/game/core/resources'
 import type { WorkHours } from '@src/game/core/gameTime'
+import type { BuildingKind } from '@src/game/core/construction'
 
 // —— 时间：1× 下现实 1 秒 = 游戏 20 分钟 ——
 
@@ -232,6 +233,44 @@ export const WORK_RATE_PER_MISS = 0.3
 
 /** 雪天采集倍率 */
 export const SNOW_WORK_RATE = 0.7
+
+// —— 建造 ——
+
+/** 一格能采到的范围：离工位锚点（营地 / 对应工位建筑）这么远的格才可采 */
+export const GATHER_RANGE_TILES = 8
+
+/** 每座居所给几张床（占位 4，按实测调） */
+export const BEDS_PER_HOME = 4
+
+/** 建筑表：费用 / 工期 / 床位 / 扩哪一种采集的范围（没登记的项为 0 / 无） */
+export interface BuildingSpec {
+  readonly cost: Readonly<Partial<Record<ResourceKind, number>>>
+  /** 工期（游戏秒，全天走） */
+  readonly stageGameSeconds: number
+  /** 床位（居所才有） */
+  readonly beds: number
+  /** 扩哪一种采集的范围（工位建筑才有） */
+  readonly gather?: GatherResource
+}
+
+export const BUILDING_SPECS: Readonly<Record<BuildingKind, BuildingSpec>> = {
+  home: { cost: { wood: 40 }, stageGameSeconds: 30 * 60, beds: BEDS_PER_HOME },
+  warehouse: { cost: { wood: 50, stone: 10 }, stageGameSeconds: 30 * 60, beds: 0 },
+  'wood-camp': { cost: { wood: 20 }, stageGameSeconds: 30 * 60, beds: 0, gather: 'wood' },
+  'stone-camp': { cost: { wood: 40 }, stageGameSeconds: 30 * 60, beds: 0, gather: 'stone' },
+  fishery: { cost: { wood: 20 }, stageGameSeconds: 30 * 60, beds: 0, gather: 'fish' },
+}
+
+// —— 纪元 I 收口目标 ——
+
+/** 木 / 石各存到这么多（占位，按实测调） */
+export const GOAL_STOCK: Readonly<Partial<Record<ResourceKind, number>>> = {
+  wood: 200,
+  stone: 120,
+}
+
+/** 至少这么多人在工 */
+export const GOAL_CREW = 2
 
 // —— 积雪覆盖 ——
 

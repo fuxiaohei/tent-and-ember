@@ -1,9 +1,15 @@
 /**
  * 地块信息卡：坐标 + 地形 / 地面元素 / 资源读数；冻住的水面在地形值下面补一行 Frozen。
  * 只读卡片，点击它不会落到地图上；底部按钮把镜头挪到这一格。
+ * 空地多一条「建造」入口（小菜单选建筑、费用可见）；这格有建筑就露进度 / 成形。
  */
-import { Show, type JSX } from 'solid-js'
-import type { TileSelection } from '@src/game/driver'
+import { For, Show, createSignal, type JSX } from 'solid-js'
+import {
+  buildCostOf,
+  BUILDING_KINDS,
+  type BuildingKind,
+  type TileSelection,
+} from '@src/game/driver'
 import { strings } from '@src/strings'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import type { ResourceKind } from '@src/game/core/resources'
@@ -36,9 +42,15 @@ function ResourceItem(props: {
 interface TileInfoCardProps extends TileSelection {
   /** 镜头挪到这一格 */
   readonly onCenter: () => void
+  /** 在这格盖一座；交回 false = 格占着 / 料不够 */
+  readonly onBuild: (kind: BuildingKind) => boolean
 }
 
 export function TileInfoCard(props: TileInfoCardProps) {
+  /** 建造小菜单开着没有 */
+  const [menu, setMenu] = createSignal(false)
+  /** 上一次开工没成的原因：下次操作清掉 */
+  const [hint, setHint] = createSignal(false)
   const resourceItem = (kind: ResourceKind, value: number, cap?: number): JSX.Element => (
     <ResourceItem
       name={strings.resources.name[kind]}
@@ -47,6 +59,10 @@ export function TileInfoCard(props: TileInfoCardProps) {
       icon={<ResourceIcon kind={kind} size={16} />}
     />
   )
+  const build = (kind: BuildingKind): void => {
+    setHint(!props.onBuild(kind))
+    setMenu(false)
+  }
   return (
     <div class="home_tile" role="status">
       <div class="home_tile-title">
@@ -108,6 +124,58 @@ export function TileInfoCard(props: TileInfoCardProps) {
             </Show>
           </div>
         )}
+      </Show>
+      {/* 这格有建筑：进度条走完成形 */}
+      <Show when={props.building}>
+        {(building) => (
+          <>
+            <div class="home_tile-row home_tile-building">
+              <span class="home_tile-key">{strings.buildings[building().kind]}</span>
+              <span class="home_tile-value">
+                {building().done
+                  ? strings.tile.built
+                  : strings.tile.progress(Math.round(building().progress * 100))}
+              </span>
+            </div>
+            <Show when={!building().done}>
+              <div class="home_tile-bar" aria-hidden="true">
+                <i style={{ width: `${Math.round(building().progress * 100)}%` }} />
+              </div>
+            </Show>
+          </>
+        )}
+      </Show>
+      {/* 空地多一条建造入口：小菜单选建筑，费用可见 */}
+      <Show when={props.buildable}>
+        <div class="home_tile-build">
+          <button type="button" class="home_tile-cta" onClick={() => setMenu(!menu())}>
+            {strings.tile.build}
+          </button>
+          <Show when={menu()}>
+            <div class="home_tile-menu">
+              <For each={BUILDING_KINDS}>
+                {(kind) => (
+                  <button type="button" class="home_tile-menu-item" onClick={() => build(kind)}>
+                    <span>{strings.buildings[kind]}</span>
+                    <span class="home_tile-cost">
+                      <For each={Object.entries(buildCostOf(kind))}>
+                        {(entry) => (
+                          <span class="home_tile-cost-item">
+                            <ResourceIcon kind={entry[0] as ResourceKind} size={14} />
+                            {entry[1]}
+                          </span>
+                        )}
+                      </For>
+                    </span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={hint()}>
+            <p class="home_tile-hint">{strings.tile.buildFailed}</p>
+          </Show>
+        </div>
       </Show>
       <button type="button" class="home_tile-cta" onClick={props.onCenter}>
         {strings.tile.center}

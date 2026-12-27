@@ -9,6 +9,7 @@ import type { Weather } from '@src/game/core/weather'
 import {
   MAX_TIER,
   createLiteDriver,
+  type BuildingKind,
   type CameraMode,
   type LiteEvent,
   type LiteView,
@@ -16,6 +17,7 @@ import {
 import { strings } from '@src/strings'
 import { resourceStockOf } from '@src/game/core/resources'
 import { FpsCard } from '@src/pages/home/FpsCard'
+import { GoalCard } from '@src/pages/home/GoalCard'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
 import { ResourceCard } from '@src/pages/home/ResourceCard'
 import { SettingsPanel } from '@src/pages/home/SettingsPanel'
@@ -39,6 +41,9 @@ export function HomeView() {
   /** 提示的文案键：文案在 JSX 里查字典，切语种跟着换 */
   const [failure, setFailure] = createSignal<'unsupported' | null>(null)
   const [toast, setToast] = createSignal<'photoFailed' | null>(null)
+  /** 升营横幅：点完亮几秒 */
+  const [banner, setBanner] = createSignal(false)
+  let bannerTimer = 0
   const [showFps, setShowFps] = createSignal(readPref(PREFS.showFps, false))
   /** 人物 modal 开着没有 */
   const [showVillagers, setShowVillagers] = createSignal(false)
@@ -127,6 +132,7 @@ export function HomeView() {
 
   onCleanup(() => {
     window.clearTimeout(toastTimer)
+    window.clearTimeout(bannerTimer)
     driver.dispose()
   })
 
@@ -168,7 +174,21 @@ export function HomeView() {
             weather={view().weather}
           />
           <ResourceCard stock={view().stock} />
-          <VillagerCard villagers={view().villagers} onOpen={() => setShowVillagers(true)} />
+          <VillagerCard
+            villagers={view().villagers}
+            housing={view().housing}
+            onOpen={() => setShowVillagers(true)}
+          />
+          <GoalCard
+            goals={view().goals}
+            canPromote={view().canPromote}
+            onPromote={() => {
+              if (!driver.promote()) return
+              setBanner(true)
+              window.clearTimeout(bannerTimer)
+              bannerTimer = window.setTimeout(() => setBanner(false), 5000)
+            }}
+          />
           <Show when={showFps()}>
             <FpsCard stats={view().stats} />
           </Show>
@@ -186,7 +206,11 @@ export function HomeView() {
         {/* 右下角地块信息卡：只读 + 镜头按钮；派工在人物 modal */}
         <Show when={view().tile}>
           {(tile) => (
-            <TileInfoCard {...tile()} onCenter={() => driver.centerOn(tile().coord)} />
+            <TileInfoCard
+              {...tile()}
+              onCenter={() => driver.centerOn(tile().coord)}
+              onBuild={(kind: BuildingKind) => driver.build(tile().coord, kind)}
+            />
           )}
         </Show>
         <Show when={showVillagers()}>
@@ -198,6 +222,11 @@ export function HomeView() {
             onClose={() => setShowVillagers(false)}
           />
         </Show>
+      </Show>
+      <Show when={banner()}>
+        <div class="home_banner" role="status">
+          {strings.goals.banner}
+        </div>
       </Show>
       <Show when={toast()}>
         {(key) => (

@@ -4,13 +4,28 @@
  * 游戏秒是世界时间；季节 / 天气 / 雪量是表现，都从游戏秒派生。
  */
 import {
+  BEDS_PER_HOME,
   DEFAULT_MAP_SEED,
   DEFAULT_STOCK,
   DEFAULT_TERRAIN,
+  GOAL_CREW,
+  GOAL_STOCK,
   MEAL_SETTLE_HOUR,
   START_GAME_SECONDS,
   type TerrainKind,
 } from '@src/game/core/balance'
+import {
+  canBuild,
+  buildingAt,
+  dropPointsOf,
+  housingOf,
+  specOf,
+  startBuilding,
+  stepBuildings,
+  workAnchorsOf,
+  type Building,
+  type BuildingKind,
+} from '@src/game/core/construction'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
 import { MAX_TIER, inTier } from '@src/game/core/hex/expand'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
@@ -36,6 +51,7 @@ import { addStock, EMPTY_RESOURCES, type GatherResource, type ResourceStock } fr
 import {
   gatherResourceAt,
   type GatherWorld,
+  type WorkBounds,
 } from '@src/game/core/gather'
 import {
   idleWorkers,
@@ -68,6 +84,17 @@ export type { WorkPhase } from '@src/game/core/work'
 export { DAYS_PER_SEASON, VILLAGER_CARRY_POINTS } from '@src/game/core/balance'
 export { MAX_TIER } from '@src/game/core/hex/expand'
 export { MIN_ZOOM, MAX_ZOOM } from '@src/game/render/cameraRig'
+export { BUILDING_KINDS, buildCostOf, type BuildingKind } from '@src/game/core/construction'
+
+/** 纪元 I 收口目标的四条 */
+export type GoalId = 'wood' | 'stone' | 'needs' | 'crew'
+
+/** 一格上的建筑读数：施工进度 0~1，满了 = 成形 */
+export interface TileBuildingView {
+  readonly kind: BuildingKind
+  readonly progress: number
+  readonly done: boolean
+}
 
 /** 点开的一格：地形 / 元素 / 结冰 / 资源读数 */
 export interface TileSelection {
@@ -79,6 +106,10 @@ export interface TileSelection {
   readonly resources: TileResources
   /** 这一格能派工采什么；矿点与采空的格没有这一项 */
   readonly work?: TileWork
+  /** 空地、没被占：可以盖 */
+  readonly buildable: boolean
+  /** 这一格上的建筑（在建 / 成形） */
+  readonly building?: TileBuildingView
 }
 
 /** 一格的派工信息：采什么、谁在这格干活 */
@@ -126,6 +157,14 @@ export interface LiteView {
   readonly stock: ResourceStock
   /** 村民现状 */
   readonly villagers: readonly VillagerView[]
+  /** 床位 = 人口上限 */
+  readonly housing: number
+  /** 纪元：1 营地 / 2 集镇 */
+  readonly era: number
+  /** 纪元 I 收口目标的达成情况 */
+  readonly goals: Readonly<Record<GoalId, boolean>>
+  /** 目标齐了、能点升营 */
+  readonly canPromote: boolean
   /** 当前扩大档位：0 = 起始窗，`MAX_TIER` = 整图 */
   readonly tier: number
   readonly zoom: number
@@ -184,6 +223,10 @@ export interface LiteDriver {
   setEdgePan(enabled: boolean): void
   /** 场景点选一格：这格有人在干活就顺手召回；同一格再点收起 */
   select(coord: TileCoord | null): void
+  /** 建造：在这格扣料开工；格占着 / 窗外 / 料不够交回 false */
+  build(coord: TileCoord, kind: BuildingKind): boolean
+  /** 升营：目标齐了才成 —— 横幅 + 雾散一圈，进 II 纪 */
+  promote(): boolean
   /** 派工：给常驻工种，自动就近选格；没格可派（都占着 / 采完了）交回 false */
   assignWork(villagerId: number, work: GatherResource): boolean
   /** 召回这个人：带货回家放下，格上的进度留着，已入库的点数不回滚 */
@@ -226,9 +269,13 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let props = land.props
   let fish = land.fish
   /** 村民与循环：派工 / 召回改工种与任务表，`stepWork` 逐段结清采 / 搬 / 放 / 走 */
-  const villagers: readonly Villager[] = villagersAt(land.camp, seed)
+  let villagers: readonly Villager[] = villagersAt(land.camp, seed)
   let tasks: readonly GatherTask[] = []
   let workers: readonly WorkerState[] = idleWorkers(villagers)
+  /** 建筑：在建与成形一张表，`stepBuildings` 按游戏秒推施工进度 */
+  let buildings: readonly Building[] = []
+  /** 纪元：1 营地 / 2 集镇 */
+  let era = 1
   /** 每人最近一次吃饭烧柴结算的缺额：吃饱 / 烤火各撑一份采集速率 */
   let needs: readonly NeedsMiss[] = villagers.map((villager) => ({
     villagerId: villager.id,
@@ -246,6 +293,19 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let lastFrame = 0
   /** 上次报给页面的读数指纹：没变就不打扰 */
   let stateKey = ''
+  /** 上次推给场景的成形建筑指纹：变了才推 */
+  let buildingKey = ''
+
+  /** 成形的建筑推给场景摆件 */
+  const syncBuildings = (): void => {
+    const built = buildings.filter(
+      (building) => building.progress >= specOf(building.kind).stageGameSeconds,
+    )
+    const key = built.map((building) => `${building.kind}${tileKey(building.coord)}`).join('|')
+    if (key === buildingKey) return
+    buildingKey = key
+    scene?.setBuildings(built.map((building) => ({ kind: building.kind, coord: building.coord })))
+  }
 
   const snowStamp = (): SnowCoverStamp => ({
     seed,
@@ -264,16 +324,31 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   const missOf = (villagerId: number): NeedsMiss =>
     needs.find((miss) => miss.villagerId === villagerId) ?? { villagerId, unfed: 0, cold: 0 }
 
-  /** 场景里的小人快照：每人一份现状 */
+  /** 派工的范围与放下点：工位锚点按建筑现算 */
+  const boundsOf = (): WorkBounds => ({
+    anchors: workAnchorsOf(land.camp, buildings),
+    drops: dropPointsOf(land.camp, buildings),
+  })
+
+  /** 纪元 I 收口目标：木石各存够、吃饱烤火、至少 `GOAL_CREW` 人在工 */
+  const goalsOf = (): Record<GoalId, boolean> => ({
+    wood: stock.wood >= (GOAL_STOCK.wood ?? 0),
+    stone: stock.stone >= (GOAL_STOCK.stone ?? 0),
+    needs: needs.length > 0 && needs.every((miss) => miss.unfed === 0 && miss.cold === 0),
+    crew: workers.filter((worker) => worker.work !== null).length >= GOAL_CREW,
+  })
+
+  /** 场景里的小人快照：每人一份现状；赶路的人落点是这程走向的那格 */
   const villagerPoses = (): VillagerPose[] =>
     villagers.map((villager) => {
       const task = taskOf(tasks, villager.id)
       const worker = workers.find((item) => item.villagerId === villager.id)
+      const walking = worker?.phase === 'haul' || worker?.phase === 'commute'
       return {
         id: villager.id,
         seed: villager.seed,
         home: villager.home,
-        target: task?.target ?? null,
+        target: walking ? (worker?.legTo ?? null) : (task?.target ?? null),
         resource: worker?.work ?? null,
         out: villagersOutAt(clockAt(seconds).hours),
         phase: worker?.phase ?? 'off',
@@ -303,7 +378,14 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     const clock = clockAt(seconds)
     const crew = workers.map((worker) => `${worker.phase}${Math.floor(worker.carry)}`).join('/')
     const fed = needs.map((miss) => `${miss.unfed}/${miss.cold}`).join(',')
-    const key = `${calendar.season}:${calendar.day}:${calendar.year}:${clock.hours}:${clock.minutes}:${weather}:${snowLevel}:${Object.values(stock).join('/')}|${crew}|${fed}`
+    // 施工进度按游戏 10 分钟取整进指纹：进度条跟着钟点走，不逐帧刷 UI
+    const built = buildings
+      .map((building) => `${building.kind}${Math.floor(building.progress / 600)}`)
+      .join('/')
+    const goals = Object.entries(goalsOf())
+      .map(([id, done]) => `${id}${done ? 1 : 0}`)
+      .join('/')
+    const key = `${calendar.season}:${calendar.day}:${calendar.year}:${clock.hours}:${clock.minutes}:${weather}:${snowLevel}:${Object.values(stock).join('/')}|${crew}|${fed}|${built}|${era}|${goals}`
     if (!force && key === stateKey) return
     stateKey = key
     emit({ type: 'state-changed' })
@@ -317,12 +399,23 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     const task = taskAt(tasks, coord)
     // 冰面渔场收工：不给派工读数（进度留格，开春再显示）
     const resource = frozen ? null : (task?.resource ?? gatherResourceAt(world(), coord))
+    const building = buildingAt(buildings, coord)
     return {
       coord,
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
       frozen,
       resources: tileResourcesOf(props, fish, coord),
+      buildable: canBuild(tiles, buildings, land.camp, coord),
+      ...(building === undefined
+        ? {}
+        : {
+            building: {
+              kind: building.kind,
+              progress: Math.min(building.progress / specOf(building.kind).stageGameSeconds, 1),
+              done: building.progress >= specOf(building.kind).stageGameSeconds,
+            },
+          }),
       ...(resource === null || resource === undefined
         ? {}
         : {
@@ -351,6 +444,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       from,
       seconds,
       tier,
+      boundsOf(),
       (villagerId) => workRateOf(missOf(villagerId), weather),
     )
     workers = stepped.workers
@@ -362,6 +456,26 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     if (stepped.stock !== EMPTY_RESOURCES) stock = addStock(stock, stepped.stock)
     if (props !== beforeProps) scene?.setProps(props)
     syncVillagers()
+  }
+
+  /** 施工推一程：成形的居所当天补满床位（新人入住） */
+  const advanceBuildings = (from: number): void => {
+    const stepped = stepBuildings(buildings, from, seconds)
+    buildings = stepped.buildings
+    for (const done of stepped.completed) {
+      if (done.kind !== 'home') continue
+      const joined = villagersAt(done.coord, seed, BEDS_PER_HOME, villagers.length)
+      villagers = [...villagers, ...joined]
+      workers = [...workers, ...idleWorkers(joined)]
+      needs = [
+        ...needs,
+        ...joined.map((villager) => ({ villagerId: villager.id, unfed: 0, cold: 0 })),
+      ]
+    }
+    if (stepped.completed.length > 0) {
+      syncVillagers()
+      syncBuildings()
+    }
   }
 
   /** 吃早饭结账：按人头扣粮柴（冬天柴翻倍），缺了记到人 */
@@ -385,6 +499,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     seconds = advanceGameSeconds(seconds, realSeconds, speed)
     if (seconds === from) return
     advanceWork(from)
+    advanceBuildings(from)
     const out = villagersOutAt(clockAt(seconds).hours)
     if (out !== outAt) {
       outAt = out
@@ -443,6 +558,10 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
             warm: 1 - miss.cold,
           }
         }),
+        housing: housingOf(buildings),
+        era,
+        goals: goalsOf(),
+        canPromote: era === 1 && Object.values(goalsOf()).every(Boolean),
         tier,
         zoom,
         camera: cameraMode,
@@ -461,6 +580,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         grid: land.grid,
         tiles: land.tiles,
         props: land.props,
+        camp: land.camp,
         snow: snowStamp(),
         onTileClick: (coord) => {
           driver.select(coord)
@@ -484,6 +604,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
           scene.setSeason(calendarAt(seconds).season)
           scene.setSheepPens(land.pens)
           syncVillagers()
+          syncBuildings()
           scene.setWeather(weather)
           scene.setDayNight(dayNightOn)
           scene.setTerrainSurface(terrainSurfaceOn)
@@ -558,10 +679,10 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         emitState(true)
         return
       }
-      // 点在干活的格 = 召回（人放掉、带货回家放下、进度留格），卡照常弹出来看读数
+      // 点在干活的格 = 召回（人放掉、带货送放下点、进度留格），卡照常弹出来看读数
       const working = taskAt(tasks, coord)
       if (working !== undefined && working.villagerId !== null) {
-        const change = recallWork(villagers, workers, tasks, world(), working.villagerId)
+        const change = recallWork(villagers, workers, tasks, world(), working.villagerId, boundsOf())
         workers = change.workers
         tasks = change.tasks
         syncVillagers()
@@ -578,7 +699,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       emitState(true)
     },
     assignWork(villagerId: number, work: GatherResource): boolean {
-      const change = setWork(villagers, workers, tasks, world(), villagerId, work, tier)
+      const change = setWork(villagers, workers, tasks, world(), villagerId, work, tier, boundsOf())
       if (change === null) return false
       if (change.workers !== workers || change.tasks !== tasks) {
         workers = change.workers
@@ -589,12 +710,32 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       return true
     },
     recall(villagerId: number): void {
-      const change = recallWork(villagers, workers, tasks, world(), villagerId)
+      const change = recallWork(villagers, workers, tasks, world(), villagerId, boundsOf())
       if (change.workers === workers && change.tasks === tasks) return
       workers = change.workers
       tasks = change.tasks
       syncVillagers()
       emitState(true)
+    },
+    build(coord: TileCoord, kind: BuildingKind): boolean {
+      if (!inTier(tier, coord.col, coord.row)) return false
+      const started = startBuilding(tiles, buildings, land.camp, kind, coord, stock)
+      if (started === null) return false
+      buildings = started.buildings
+      stock = started.stock
+      syncBuildings()
+      emitState(true)
+      return true
+    },
+    promote(): boolean {
+      if (era !== 1 || !Object.values(goalsOf()).every(Boolean)) return false
+      era = 2
+      if (tier < MAX_TIER) {
+        tier++
+        scene?.openRing(tier)
+      }
+      emitState(true)
+      return true
     },
     centerOn(coord: TileCoord): void {
       scene?.flyToTile(coord)

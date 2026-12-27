@@ -71,14 +71,22 @@ export interface GatherTask {
 }
 
 /** 营地里的这批人：名字按 id 取洗好的名字表，外貌种子互不相同 */
-export function villagersAt(home: TileCoord, mapSeed: number): readonly Villager[] {
+export function villagersAt(
+  home: TileCoord,
+  mapSeed: number,
+  count = VILLAGER_COUNT,
+  startId = 0,
+): readonly Villager[] {
   const names = shuffle(VILLAGER_NAMES, mulberry32(mixSeed(mapSeed, NAME_SALT)))
-  return Array.from({ length: VILLAGER_COUNT }, (_, id) => ({
-    id,
-    name: names[id % names.length]!,
-    seed: mixSeed(mapSeed, home.col, home.row, SEED_SALT, id),
-    home,
-  }))
+  return Array.from({ length: count }, (_, index) => {
+    const id = startId + index
+    return {
+      id,
+      name: names[id % names.length]!,
+      seed: mixSeed(mapSeed, home.col, home.row, SEED_SALT, id),
+      home,
+    }
+  })
 }
 
 /** 站位圈的半径（世界单位）：格半径是 1，站开一点不碰肩 */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { TERRAIN_KINDS } from '@src/game/core/balance'
+import { GATHER_RANGE_TILES, TERRAIN_KINDS } from '@src/game/core/balance'
+import { gatherResourceAt, type GatherWorld } from '@src/game/core/gather'
 import { hexDistance, localKey, type TileCoord } from '@src/game/core/hex/coords'
 import {
   MAX_FRAME,
@@ -54,6 +55,28 @@ describe('扩大档位', () => {
 })
 
 describe('大图的资源', () => {
+  it('营地 8 格内树 / 石 / 鱼三种齐：派工开得了张（几个种子都够）', () => {
+    for (const seed of [7, 20261113, 3, 99]) {
+      const land = buildGrandLand({ seed })
+      const world: GatherWorld = {
+        tiles: land.tiles,
+        props: land.props,
+        fish: land.fish,
+        frozen: false,
+      }
+      const found = new Set<string>()
+      for (let row = land.camp.row - GATHER_RANGE_TILES; row <= land.camp.row + GATHER_RANGE_TILES; row++) {
+        for (let col = land.camp.col - GATHER_RANGE_TILES; col <= land.camp.col + GATHER_RANGE_TILES; col++) {
+          const coord = { col, row }
+          if (hexDistance(land.camp, coord) > GATHER_RANGE_TILES) continue
+          const resource = gatherResourceAt(world, coord)
+          if (resource !== null) found.add(resource)
+        }
+      }
+      expect([...found].sort()).toEqual(['fish', 'stone', 'wood'])
+    }
+  })
+
   it('最小的图里就有石头；黏土与铁只在扩大环，每环一片', () => {
     const land = buildGrandLand({ seed: 7 })
     const deposits = land.props.deposits ?? []

@@ -188,6 +188,26 @@ export const en = {
     noWork: (work: string) => `No spots nearby for ${work}`,
   },
 
+  /** 建筑：五种可建的名字 */
+  buildings: {
+    home: 'Residence',
+    warehouse: 'Warehouse',
+    'wood-camp': 'Lumber camp',
+    'stone-camp': 'Quarry',
+    fishery: 'Fishery',
+  },
+
+  /** 目标清单与升营 */
+  goals: {
+    title: 'Goals',
+    wood: 'Stock enough wood',
+    stone: 'Stock enough stone',
+    needs: 'Fed and warm',
+    crew: 'Two on the job',
+    promote: 'Promote camp',
+    banner: 'Camp promoted! A new window opens — Era II',
+  },
+
   /** 工作名：跟采集资源一一对应 */
   works: {
     name: {
@@ -199,6 +219,11 @@ export const en = {
 
   /** 地块信息卡：坐标 + 地形 / 地面元素 / 资源读数 */
   tile: {
+    /** 建造按钮 / 建筑行 */
+    build: 'Build',
+    built: 'Built',
+    buildFailed: 'Cannot build here: the tile is taken or materials are short',
+    progress: (percent: number) => `${percent}%`,
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */
     label: 'HEX',
     /** 两个坐标数值之间的分隔 */

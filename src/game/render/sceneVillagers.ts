@@ -12,7 +12,7 @@ import {
   type BufferGeometry,
   type Scene,
 } from 'three/webgpu'
-import { sameCoord, tileAt, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import { sameCoord, tileAt, tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { shortestWalk } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { GatherResource } from '@src/game/core/resources'
@@ -50,7 +50,7 @@ export interface VillagerPose {
   readonly id: number
   readonly seed: number
   readonly home: TileCoord
-  /** 干活的格；`null` = 回营地 */
+  /** 这一步的落点：工位 / 放下点 / 住处；`null` = 闲逛 */
   readonly target: TileCoord | null
   readonly resource: GatherResource | null
   /** 出门（工作时段）/ 在帐篷里 */
@@ -74,8 +74,10 @@ export interface VillagerLayerDeps {
   readonly sceneTint: SceneTint
   /** 场景动画时钟：火苗明灭与树摆共用同一个 uniform */
   readonly sceneTime: SceneClock
-  /** 格子表：闲逛圈按它取营地周围的陆地格 */
+  /** 格子表：闲逛圈按它取住处周围的陆地格 */
   readonly tiles: TileMap
+  /** 营地那一格：帐篷摆它心上，家在营地的人走帐门 */
+  readonly camp: TileCoord
 }
 
 /** 走路速度（世界单位 / 场景秒） */
@@ -102,6 +104,7 @@ interface Route {
 
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   const { scene, sceneTint, sceneTime, tiles } = deps
+  const campTile = deps.camp
   const root = new Group()
   scene.add(root)
 
@@ -120,14 +123,21 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   const haloMaterial = createFireHaloMaterial()
   const haloOuterMaterial = createFireHaloMaterial(HALO_OUTER.dim)
 
-  /** 营地住处：帐篷 / 火堆 / 柴，随第一个快照落到营地格心 */
+  /** 营地住处：帐篷 / 火堆 / 柴，落在营地格心 */
   let camp: { center: { x: number; z: number }; body: Mesh; shadow: Mesh } | null = null
-  /** 营地周围的闲逛格 */
-  let spots: readonly TileCoord[] = []
+  /** 每个住处周围的闲逛格 */
+  const spotCache = new Map<string, readonly TileCoord[]>()
+  const spotsOf = (home: TileCoord): readonly TileCoord[] => {
+    const key = tileKey(home)
+    const found = spotCache.get(key)
+    if (found !== undefined) return found
+    const spots = homeSpots(home, tiles)
+    spotCache.set(key, spots)
+    return spots
+  }
   const placeCamp = (home: TileCoord): void => {
     if (camp !== null) return
     const center = tileCenter(home.col, home.row)
-    spots = homeSpots(home, tiles)
     const figure = buildCampGeometry()
     const body = new Mesh(track(figure.body), bodyMaterial)
     const shadow = new Mesh(track(figure.shadow), shadowMaterial)
@@ -159,17 +169,31 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   const placed = new Set<number>()
   let elapsed = 0
 
-  /** 门口的世界站位 */
+  /** 营地门口的世界站位 */
   const doorSpot = (): { x: number; z: number; yaw: number } => {
     const center = camp?.center ?? { x: 0, z: 0 }
     const door = campDoorSpot()
     return { x: center.x + door.x, z: center.z + door.z, yaw: door.yaw }
   }
 
+  /** 住处的站位：家在营地走帐门，居所走格心门脸 */
+  const homeSpot = (home: TileCoord): { x: number; z: number; yaw: number } => {
+    if (sameCoord(home, campTile)) return doorSpot()
+    const center = tileCenter(home.col, home.row)
+    return { x: center.x, z: center.z + 0.5, yaw: Math.PI }
+  }
+
+  /** 一格上的落位（放下点用）：站格心 */
+  const standSpot = (coord: TileCoord): { x: number; z: number; yaw: number } => {
+    const center = tileCenter(coord.col, coord.row)
+    return { x: center.x, z: center.z, yaw: 0 }
+  }
+
   /** 闲逛站位：站在这一格自己的站位点上 */
   const wanderSpot = (walker: Walker): { x: number; z: number; yaw: number } => {
+    const spots = spotsOf(walker.home)
     const at = walker.at ?? spots[walker.slot % spots.length]
-    if (at === undefined) return doorSpot()
+    if (at === undefined) return homeSpot(walker.home)
     const center = tileCenter(at.col, at.row)
     const offset = slotOffset(walker.slot, walker.seed)
     return { x: center.x + offset.x, z: center.z + offset.z, yaw: offset.yaw }
@@ -202,13 +226,17 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walkTo(walker, hops[0] ?? spot)
   }
 
-  /** 这份快照该去哪：在格上采 / 走向格子都去工位，搬货回家到门口，天黑回门口，闲着在营地周围逛 */
+  /** 这份快照该去哪：在格上采 / 走向格子去工位，送放下点，收工回住处，闲着在住处周围逛 */
   const spotOf = (pose: VillagerPose, walker: Walker): { x: number; z: number; yaw: number } => {
-    if (!pose.out) return doorSpot()
-    if (pose.target !== null && pose.resource !== null && pose.phase !== 'haul') {
-      return workSpot(pose.target, pose.home, pose.resource)
+    if (!pose.out) return homeSpot(pose.home)
+    if (pose.phase === 'haul') {
+      return pose.target === null || sameCoord(pose.target, pose.home)
+        ? homeSpot(pose.home)
+        : standSpot(pose.target)
     }
-    if (pose.phase === 'haul') return doorSpot()
+    if (pose.target !== null && pose.resource !== null) {
+      return sameCoord(pose.target, pose.home) ? homeSpot(pose.home) : workSpot(pose.target, pose.home, pose.resource)
+    }
     return wanderSpot(walker)
   }
 
@@ -238,6 +266,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.mounted.setAction('idle')
     // 工具随工种：在路上家伙不离手，闲着空手
     kit.swapTool(walker, pose.phase === 'off' || pose.resource === null ? 'idle' : WORK_ACTIONS[pose.resource])
+    const spots = spotsOf(walker.home)
     if (walker.at === null || !spots.some((spot) => sameCoord(spot, walker.at))) {
       walker.at = spots[walker.slot % spots.length] ?? null
     }
@@ -257,7 +286,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
 
   return {
     setVillagers(list: readonly VillagerPose[]): void {
-      if (list.length > 0) placeCamp(list[0]!.home)
+      placeCamp(campTile)
       for (const [id, walker] of [...walkers]) {
         if (list.some((pose) => pose.id === id)) continue
         kit.drop(walker)
@@ -304,7 +333,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         }
         // 从帐篷里出来：先站到门口，再走向工位 / 火堆
         if (walker.mode === 'hidden') {
-          const door = doorSpot()
+          const door = homeSpot(pose.home)
           walker.x = door.x
           walker.z = door.z
           walker.group.visible = true
@@ -319,8 +348,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         if (pose.out && pose.phase === 'off' && pose.target === null) {
           walkTo(walker, spot)
         } else {
-          const goal =
-            pose.target !== null && pose.out && pose.phase !== 'haul' ? pose.target : pose.home
+          const goal = pose.target !== null && pose.out ? pose.target : pose.home
           walkTrail(walker, goal, spot)
         }
       }
@@ -339,6 +367,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         if (walker.mode === 'idle') {
           walker.wait -= scaledSeconds
           if (walker.wait <= 0) {
+            const spots = spotsOf(walker.home)
             const around = walkTargets(spots, walker.at)
             const pool = around.length > 0 ? around : spots
             const next = pool[Math.floor(walker.rng() * pool.length)] ?? null

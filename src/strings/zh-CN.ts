@@ -146,6 +146,26 @@ export const zhCN = {
     noWork: (work: string) => `附近没有可${work}的格子`,
   },
 
+  /** 建筑：五种可建的名字 */
+  buildings: {
+    home: '居所',
+    warehouse: '仓库',
+    'wood-camp': '伐木场',
+    'stone-camp': '采石场',
+    fishery: '渔场',
+  },
+
+  /** 目标清单与升营 */
+  goals: {
+    title: '目标',
+    wood: '木头备足',
+    stone: '石头备足',
+    needs: '吃饱烤火',
+    crew: '两人在工',
+    promote: '升营',
+    banner: '升营！雾散一圈，进 II 纪',
+  },
+
   /** 工作名：跟采集资源一一对应 */
   works: {
     name: {
@@ -157,6 +177,11 @@ export const zhCN = {
 
   /** 地块信息卡：坐标 + 地形 / 地面元素 / 资源读数 */
   tile: {
+    /** 建造按钮 / 建筑行 */
+    build: '建造',
+    built: '已建成',
+    buildFailed: '盖不了：格被占着，或者料不够',
+    progress: (percent: number) => `${percent}%`,
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */
     label: '格',
     separator: ',',

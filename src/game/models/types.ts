@@ -2,6 +2,7 @@
  * 模型层的词汇表：一份几何交出去时要带上、场景与材质都要认得的类型。
  * 只收跨文件的组合类型；单件自己的类型跟单件走（如 `TreeBatch` 在 `treeModel.ts`）。
  */
+import type { BufferGeometry } from 'three/webgpu'
 import type { TreeCover } from '@src/game/core/hex/trees'
 
 /**
@@ -26,4 +27,19 @@ export interface TreeItem {
   readonly snow?: number
   /** 幼林标：生长中的小树不参与盖雪 */
   readonly young?: boolean
+}
+
+/**
+ * 一座建筑的建成几何：本体 / 贴地软影 / 门洞暖光；居所的火堆多带焰与光池。
+ * 位置以「所占那格的中心」为原点。
+ */
+export interface BuildingFigure {
+  readonly body: BufferGeometry
+  readonly shadow: BufferGeometry
+  /** 门洞与窗里的暖光：夜里才点 */
+  readonly doorGlow: BufferGeometry
+  /** 火堆焰（根在原点，摆到 `flameAt`）与地表光池 */
+  readonly flame?: BufferGeometry
+  readonly glow?: BufferGeometry
+  readonly flameAt?: { readonly x: number; readonly y: number; readonly z: number }
 }

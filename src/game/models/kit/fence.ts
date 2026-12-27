@@ -16,6 +16,44 @@ export interface FenceLineShape {
   readonly height: number
 }
 
+/** 段式栏的一段弧：起与止（度，0 = +x、90 = +z），段内几根桩 */
+export interface FenceSection {
+  readonly from: number
+  readonly to: number
+  readonly posts: number
+}
+
+/** 段式栏的整圈：半径 / 桩高 + 分段 */
+export interface FenceShape {
+  readonly radius: number
+  readonly height: number
+  readonly sections: readonly FenceSection[]
+}
+
+/**
+ * 围栏的色调：缺省是木栏；石栏只换色与略加粗一档，几何还是同一套桩 + 两道横杆。
+ */
+export interface FenceTone {
+  readonly post: Color
+  readonly postAlt: Color
+  readonly cap: Color
+  readonly railTop: Color
+  readonly railBottom: Color
+  readonly end: Color
+  /** 桩 / 杆的粗细倍率 */
+  readonly girth?: number
+}
+
+/** 木栏的缺省色调 */
+export const WOOD_FENCE: FenceTone = {
+  post: PALETTE.wood,
+  postAlt: PALETTE.woodLight,
+  cap: PALETTE.woodLight,
+  railTop: PALETTE.woodLight,
+  railBottom: PALETTE.wood,
+  end: PALETTE.endGrain,
+}
+
 /** 围栏上的一根桩：位置与高度 */
 interface FencePost {
   readonly x: number
@@ -64,17 +102,19 @@ function pushFencePost(
   colors: number[],
   post: FencePost,
   index: number,
+  tone: FenceTone = WOOD_FENCE,
 ): void {
+  const girth = tone.girth ?? 1
   const lean = (wobble(index, 9) - 0.5) * 0.02
   pushBeam(
     positions,
     colors,
     [post.x, BASE_Y * 0.6, post.z],
     [post.x + lean, post.height + BASE_Y, post.z - lean],
-    0.016,
-    index % 2 === 0 ? PALETTE.wood : PALETTE.woodLight,
+    0.016 * girth,
+    index % 2 === 0 ? tone.post : tone.postAlt,
     6,
-    PALETTE.endGrain,
+    tone.end,
   )
   // 桩顶削成一个小圆头
   pushCone(
@@ -82,18 +122,18 @@ function pushFencePost(
     colors,
     post.x + lean,
     post.z - lean,
-    0.019,
+    0.019 * girth,
     post.height + BASE_Y - 0.002,
     0.022,
     6,
-    PALETTE.woodLight,
+    tone.cap,
   )
 }
 
 /** 围栏的两道横杆 */
 const FENCE_RAILS = [
-  { y: 0.125, color: PALETTE.woodLight },
-  { y: 0.058, color: PALETTE.wood },
+  { y: 0.125, top: true },
+  { y: 0.058, top: false },
 ] as const
 
 /** 两根桩之间的一道横杆 */
@@ -104,13 +144,14 @@ function pushFenceRail(
   to: FencePost,
   y: number,
   color: Color,
+  girth = 1,
 ): void {
   pushBeam(
     positions,
     colors,
     [from.x, BASE_Y + y, from.z],
     [to.x, BASE_Y + y, to.z],
-    0.011,
+    0.011 * girth,
     color,
     6,
   )
@@ -131,6 +172,71 @@ export function pushFenceLine(
   for (let index = 0; index < spans; index++) {
     const from = posts[index]!
     const to = posts[(index + 1) % posts.length]!
-    for (const rail of FENCE_RAILS) pushFenceRail(positions, colors, from, to, rail.y, rail.color)
+    for (const rail of FENCE_RAILS) {
+      pushFenceRail(
+        positions,
+        colors,
+        from,
+        to,
+        rail.y,
+        rail.top ? WOOD_FENCE.railTop : WOOD_FENCE.railBottom,
+      )
+    }
+  }
+}
+
+/** 段式栏的桩位按段摊平：每段头尾那两根桩高一点，标出栏到哪儿为止 */
+function fencePosts(shape: FenceShape): FencePost[] {
+  const posts: FencePost[] = []
+  for (const section of shape.sections) {
+    const from = (section.from * Math.PI) / 180
+    const span = ((section.to - section.from) * Math.PI) / 180
+    for (let step = 0; step < section.posts; step++) {
+      const t = section.posts === 1 ? 0 : step / (section.posts - 1)
+      const angle = from + span * t
+      const end = step === 0 || step === section.posts - 1
+      posts.push({
+        x: Math.cos(angle) * shape.radius,
+        z: Math.sin(angle) * shape.radius,
+        height: shape.height + (wobble(posts.length, 3) - 0.5) * 0.024 + (end ? 0.05 : 0),
+      })
+    }
+  }
+  return posts
+}
+
+/** 段内相邻两根桩之间才拉杆：段交界那道空着（那就是开口） */
+function fenceRailPairs(shape: FenceShape): readonly (readonly [number, number])[] {
+  const pairs: (readonly [number, number])[] = []
+  let start = 0
+  for (const section of shape.sections) {
+    for (let step = 0; step < section.posts - 1; step++) pairs.push([start + step, start + step + 1])
+    start += section.posts
+  }
+  return pairs
+}
+
+/** 段式栏：桩 + 两道横杆，色从色调取（建筑院落用） */
+export function pushFence(
+  positions: number[],
+  colors: number[],
+  shape: FenceShape,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  const girth = tone.girth ?? 1
+  const posts = fencePosts(shape)
+  for (const [index, post] of posts.entries()) pushFencePost(positions, colors, post, index, tone)
+  for (const [from, to] of fenceRailPairs(shape)) {
+    for (const rail of FENCE_RAILS) {
+      pushFenceRail(
+        positions,
+        colors,
+        posts[from]!,
+        posts[to]!,
+        rail.y,
+        rail.top ? tone.railTop : tone.railBottom,
+        girth,
+      )
+    }
   }
 }

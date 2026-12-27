@@ -7,7 +7,7 @@
  * 矿点只在扩大环（起始窗外圈起）：每环一片黏土贴湖岸、一片铁借石滩 —— 扩大就有。
  * 羊圈同理：起始窗不放，第一环一群、外环两群。
  */
-import { TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
+import { GATHER_RANGE_TILES, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
 import {
   decodeLocalKey,
   hexDistance,
@@ -23,8 +23,8 @@ import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import type { TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
 import { buildCovers, buildTrees, type TreeCover } from '@src/game/core/hex/trees'
-import { type MapProps } from '@src/game/core/hex/props'
-import { buildTileMap, type GroundElement, type TileMap } from '@src/game/core/hex/tiles'
+import { tileStoneOf, tileWoodOf, type MapProps } from '@src/game/core/hex/props'
+import { buildTileMap, isForestElement, isStoneElement, type GroundElement, type TileMap } from '@src/game/core/hex/tiles'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import { buildDeposits, type DepositPlacement } from '@src/game/core/hex/deposits'
 import { buildRocks } from '@src/game/core/hex/rocks'
@@ -64,21 +64,51 @@ function ringEmptyOf(tiles: TileMap, cell: TileCoord): number {
   }).length
 }
 
-/** 营地选址：起始窗里环上空地最多的空地格（同数按离窗心近、row、col） */
-function campTileOf(tiles: TileMap): TileCoord {
+/** 营地 8 格内三种资源的齐法：位 0 树、位 1 石、位 2 有鱼的水 */
+function kindsNear(
+  tiles: TileMap,
+  props: MapProps,
+  fish: ReadonlyMap<string, FishStock>,
+  camp: TileCoord,
+): number {
+  let kinds = 0
+  for (let row = camp.row - GATHER_RANGE_TILES; row <= camp.row + GATHER_RANGE_TILES; row++) {
+    for (let col = camp.col - GATHER_RANGE_TILES; col <= camp.col + GATHER_RANGE_TILES; col++) {
+      const coord = { col, row }
+      if (hexDistance(camp, coord) > GATHER_RANGE_TILES) continue
+      const tile = tiles.get(coord)
+      if (tile === undefined || !tile.inside) continue
+      if (isForestElement(tile.element) && tileWoodOf(props, coord) > 0) kinds |= 1
+      if (isStoneElement(tile.element) && tileStoneOf(props, coord) > 0) kinds |= 2
+      if (isWaterTerrain(tile.terrain) && (fish.get(tileKey(coord))?.current ?? 0) > 0) kinds |= 4
+    }
+  }
+  return kinds
+}
+
+/**
+ * 营地选址：起始窗里的空地格，**8 格内树 / 石 / 鱼三种齐的优先**（派工开得了张），
+ * 其次环上空地最多的，同数按离窗心近、row、col。
+ */
+function campTileOf(
+  tiles: TileMap,
+  props: MapProps,
+  fish: ReadonlyMap<string, FishStock>,
+): TileCoord {
   const window = tierFrame(0)
   const center = {
     col: Math.floor(window.x + window.cols / 2),
     row: Math.floor(window.y + window.rows / 2),
   }
   let best: TileCoord = center
-  let bestScore: readonly [number, number, number] | null = null
+  let bestScore: readonly [number, number, number, number] | null = null
   for (const key of tierCells(0)) {
     const cell = decodeLocalKey(MAX_FRAME, key)
     const tile = tiles.get(cell)
     if (tile === undefined || !tile.inside || isWaterTerrain(tile.terrain)) continue
     if (tile.element !== undefined) continue
-    const score: readonly [number, number, number] = [
+    const score: readonly [number, number, number, number] = [
+      kindsNear(tiles, props, fish, cell) === 7 ? 0 : 1,
       -ringEmptyOf(tiles, cell),
       hexDistance(center, cell),
       cell.row * MAX_FRAME.cols + cell.col,
@@ -87,7 +117,9 @@ function campTileOf(tiles: TileMap): TileCoord {
       bestScore === null ||
       score[0] < bestScore[0] ||
       (score[0] === bestScore[0] &&
-        (score[1] < bestScore[1] || (score[1] === bestScore[1] && score[2] < bestScore[2])))
+        (score[1] < bestScore[1] ||
+          (score[1] === bestScore[1] &&
+            (score[2] < bestScore[2] || (score[2] === bestScore[2] && score[3] < bestScore[3])))))
     if (better) {
       best = cell
       bestScore = score
@@ -238,17 +270,19 @@ export function buildGrandLand(options: GrandLandOptions): GrandLand {
       markTaken(taken, pen.cells, frame)
     }
   }
+  const props: MapProps = {
+    trees: trees.filter((tree) => !depositKeys.has(tileKey(tree))),
+    rocks,
+    deposits,
+  }
+  const fish = buildFish(terrain, options.seed)
   return {
     grid,
     terrain,
     tiles,
-    props: {
-      trees: trees.filter((tree) => !depositKeys.has(tileKey(tree))),
-      rocks,
-      deposits,
-    },
-    fish: buildFish(terrain, options.seed),
+    props,
+    fish,
     pens,
-    camp: campTileOf(tiles),
+    camp: campTileOf(tiles, props, fish),
   }
 }
