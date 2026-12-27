@@ -64,6 +64,26 @@ export function IconRecall(props: IconProps) {
   )
 }
 
+/** 村民：一个人的半身 */
+export function IconPerson(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <circle cx="12" cy="8" r="3.6" />
+      <path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6" />
+    </IconBase>
+  )
+}
+
+/** 工作：锤子 */
+export function IconHammer(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M6.5 5h11l-1 4.5h-9z" />
+      <line x1="12" y1="9.5" x2="12" y2="20.5" />
+    </IconBase>
+  )
+}
+
 /** 复原：回到默认视角 */
 export function IconReset(props: IconProps) {
   return (
