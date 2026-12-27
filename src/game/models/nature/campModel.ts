@@ -2,7 +2,9 @@
  * 营地住处：彩绘锥形帐篷 + 两段矮木栏 + 火堆（泥地 / 围石 / 柴 / 炭）+ 一小垛柴 + 门前的垫子。
  *
  * 布局照 tiny-town 的基础营地（`models/buildings/campModel.ts`）取建成摆件，
- * 门朝 +z（`tentDoorAngle` = π/2 + yaw，yaw 取 0）；旗杆 / 图腾 / 木栏 / 火焰动画不取。
+ * 门朝 +z（`tentDoorAngle` = π/2 + yaw，yaw 取 0）；旗杆 / 图腾不取。
+ * 火焰与光池是两份独立几何（`parts/fire.ts`）：火焰着色在 shader、光池加色混合，
+ * 挂法在 `render/sceneVillagers.ts`。
  * 比例按一格地（`HEX_SIZE = 1`）算：木栏贴着格边（半径 0.78），帐篷居中偏后、
  * 火堆正前；栏只拦左右两侧，正面（门口那面）与背面都开着。
  *
@@ -10,7 +12,7 @@
  * 落在营地格心（调用方平移），门口站位见 `campDoorSpot`。
  */
 import { Color, type BufferGeometry } from 'three/webgpu'
-import { PALETTE, BASE_Y, PATCH_Y } from '@src/game/models/kit/palette'
+import { PALETTE, BASE_Y, PATCH_Y, GLOW_Y } from '@src/game/models/kit/palette'
 import {
   pushBeam,
   pushDisc,
@@ -28,6 +30,7 @@ import {
   wobble,
   type Vec3,
 } from '@src/game/models/kit/geometry'
+import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { pushTent, tentRadius, type TentShape } from '@src/game/models/parts/tentModel'
 import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
@@ -200,9 +203,13 @@ export function pushCampShadow(positions: number[]): void {
   ])
 }
 
-/** 营地的两份几何：本体（帐篷 / 火堆 / 柴 / 垫子）与贴地软影 */
+/** 营地的四份几何：本体（帐篷 / 火堆 / 柴 / 垫子）、火焰、地面光池与贴地软影 */
 export interface CampFigure {
   readonly body: BufferGeometry
+  /** 火焰：颜色在 shader，摆在 `CAMP_FIRE` 的位置上（根在原点） */
+  readonly flame: BufferGeometry
+  /** 地面光池：贴着火堆的地表，加色混合 */
+  readonly glow: BufferGeometry
   readonly shadow: BufferGeometry
 }
 
@@ -216,10 +223,19 @@ export function buildCampGeometry(): CampFigure {
   }
   pushFireplace(bodyPositions, bodyColors, CAMP_FIRE)
   pushFirewood(bodyPositions, bodyColors, CAMP_FIRE)
+  const flamePositions: number[] = []
+  const flameHeights: number[] = []
+  const flameCores: number[] = []
+  pushFlame(flamePositions, flameHeights, flameCores)
+  const glowPositions: number[] = []
+  const glowColors: number[] = []
+  pushGlow(glowPositions, glowColors, CAMP_FIRE.x, CAMP_FIRE.z, 0.6, GLOW_Y)
   const shadowPositions: number[] = []
   pushCampShadow(shadowPositions)
   return {
     body: buildingGeometryOf(bodyPositions, bodyColors, 'camp-body'),
+    flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'camp-flame'),
+    glow: buildingGeometryOf(glowPositions, glowColors, 'camp-glow'),
     shadow: buildingGeometryOf(shadowPositions, [], 'camp-shadow'),
   }
 }

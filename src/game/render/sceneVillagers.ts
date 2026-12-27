@@ -1,5 +1,5 @@
 /**
- * 营地与四个村民：帐篷住处、走位状态机、动作与工具。
+ * 营地与四个村民：帐篷住处、火堆（火苗 / 光池 / 光晕）、走位状态机、动作与工具。
  *
  * 位姿跟场景钟（`advance` 的 `scaledSeconds`）走；世界账（派工 / 产量）在
  * `game/driver.ts`，这里只管画面。作息跟快照的 `out`：白天出门上工，
@@ -8,6 +8,7 @@
 import {
   Group,
   Mesh,
+  Sprite,
   type BufferGeometry,
   type Scene,
 } from 'three/webgpu'
@@ -23,7 +24,17 @@ import {
   workSpot,
   type VillagerAction,
 } from '@src/game/core/villagers'
-import { buildCampGeometry, campDoorSpot } from '@src/game/models/nature/campModel'
+import { buildCampGeometry, campDoorSpot, CAMP_FIRE } from '@src/game/models/nature/campModel'
+import {
+  createFireHaloMaterial,
+  createFireNight,
+  createFlameMaterial,
+  createPoolMaterial,
+  fireHaloOpacity,
+  FIRE_HALO_SIZE,
+  HALO_LIFT,
+  HALO_OUTER,
+} from '@src/game/render/fireMaterial'
 import { createVillagerBodyMaterial } from '@src/game/render/villagerMount'
 import {
   createWalkerKit,
@@ -31,7 +42,7 @@ import {
   type Walker,
 } from '@src/game/render/villagerWalker'
 import { createSheepShadowMaterial } from '@src/game/render/sheepMaterials'
-import type { SceneTint } from '@src/game/render/treeMaterial'
+import type { SceneClock, SceneTint } from '@src/game/render/treeMaterial'
 
 /** 一个小人的现状快照：住处 / 干活的格 / 工种循环走到哪 / 出门还是在家 */
 export interface VillagerPose {
@@ -50,6 +61,8 @@ export interface VillagerPose {
 export interface VillagerLayer {
   /** 同步现状：目标或作息变了就走过去 / 走回来 */
   setVillagers(list: readonly VillagerPose[]): void
+  /** 夜色 0~1：火焰色、光池强度与光晕透明度一起跟 */
+  setNight(nightness: number): void
   /** 推进走位与姿态；返回这一拍要不要重画 */
   advance(scaledSeconds: number): boolean
   dispose(): void
@@ -58,6 +71,8 @@ export interface VillagerLayer {
 export interface VillagerLayerDeps {
   readonly scene: Scene
   readonly sceneTint: SceneTint
+  /** 场景动画时钟：火苗明灭与树摆共用同一个 uniform */
+  readonly sceneTime: SceneClock
   /** 格子表：闲逛圈按它取营地周围的陆地格 */
   readonly tiles: TileMap
 }
@@ -85,7 +100,7 @@ interface Route {
 }
 
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
-  const { scene, sceneTint, tiles } = deps
+  const { scene, sceneTint, sceneTime, tiles } = deps
   const root = new Group()
   scene.add(root)
 
@@ -96,6 +111,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   }
   const bodyMaterial = createVillagerBodyMaterial(sceneTint)
   const shadowMaterial = createSheepShadowMaterial()
+  /** 火堆的发光件：火苗 / 光池 / 内外两圈光晕，夜色一根 uniform 一起跟 */
+  const fireNight = createFireNight()
+  const flameMaterial = createFlameMaterial(sceneTime, fireNight)
+  const poolMaterial = createPoolMaterial(sceneTime, fireNight)
+  const haloMaterial = createFireHaloMaterial()
+  const haloOuterMaterial = createFireHaloMaterial(HALO_OUTER.dim)
 
   /** 营地住处：帐篷 / 火堆 / 柴，随第一个快照落到营地格心 */
   let camp: { center: { x: number; z: number }; body: Mesh; shadow: Mesh } | null = null
@@ -110,7 +131,19 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const shadow = new Mesh(track(figure.shadow), shadowMaterial)
     body.position.set(center.x, 0, center.z)
     shadow.position.set(center.x, 0, center.z)
-    root.add(body, shadow)
+    // 火苗根在原点、摆到火堆上；光池按营地局部坐标烘好，跟本体同位
+    const flame = new Mesh(track(figure.flame), flameMaterial)
+    flame.position.set(center.x + CAMP_FIRE.x, CAMP_FIRE.baseY, center.z + CAMP_FIRE.z)
+    const glow = new Mesh(track(figure.glow), poolMaterial)
+    glow.position.set(center.x, 0, center.z)
+    // 光晕两圈贴片（假 bloom）：跟火苗同位，内层亮、外层大而淡
+    const halo = new Sprite(haloMaterial)
+    halo.position.set(center.x + CAMP_FIRE.x, CAMP_FIRE.baseY + HALO_LIFT, center.z + CAMP_FIRE.z)
+    halo.scale.setScalar(FIRE_HALO_SIZE)
+    const haloOuter = new Sprite(haloOuterMaterial)
+    haloOuter.position.copy(halo.position)
+    haloOuter.scale.setScalar(FIRE_HALO_SIZE * HALO_OUTER.size)
+    root.add(body, shadow, flame, glow, halo, haloOuter)
     camp = { center, body, shadow }
   }
 
@@ -279,6 +312,11 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         }
       }
     },
+    setNight(nightness: number): void {
+      fireNight.value = nightness
+      haloMaterial.opacity = fireHaloOpacity(nightness)
+      haloOuterMaterial.opacity = fireHaloOpacity(nightness, HALO_OUTER.dim)
+    },
     advance(scaledSeconds: number): boolean {
       if (walkers.size === 0) return false
       elapsed += scaledSeconds
@@ -356,6 +394,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       geometries.length = 0
       bodyMaterial.dispose()
       shadowMaterial.dispose()
+      flameMaterial.dispose()
+      poolMaterial.dispose()
+      haloMaterial.map?.dispose()
+      haloMaterial.dispose()
+      haloOuterMaterial.map?.dispose()
+      haloOuterMaterial.dispose()
     },
   }
 }

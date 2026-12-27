@@ -295,7 +295,7 @@ export async function createHexGridScene(
   const selection = createSelection({ scene, rig, ringGeometry })
 
   // —— 村民：营地与工位之间走位，姿态跟场景钟 ——
-  const villagerLayer = createVillagerLayer({ scene, sceneTint, tiles: liveTiles })
+  const villagerLayer = createVillagerLayer({ scene, sceneTint, sceneTime, tiles: liveTiles })
 
   /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
   let shownSeconds = Number.NaN
@@ -313,6 +313,7 @@ export async function createHexGridScene(
     shownSeconds = totalGameSeconds
     lastTotalSeconds = totalGameSeconds
     const moment = dayNightOn ? dayPhaseAt(totalGameSeconds) : DAYLIGHT
+    const nightness = nightnessAt(moment.phase, moment.progress)
     dayTintAt(moment.phase, moment.progress, sceneTint.value)
     rockMaterial.color.copy(sceneTint.value)
     clouds.material.color.copy(sceneTint.value)
@@ -321,7 +322,8 @@ export async function createHexGridScene(
     gridLines.boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
-    renderer.setClearColor(NIGHT_SKY, nightnessAt(moment.phase, moment.progress))
+    villagerLayer.setNight(nightness)
+    renderer.setClearColor(NIGHT_SKY, nightness)
     dayDirty = true
   }
 
