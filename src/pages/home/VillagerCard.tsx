@@ -1,11 +1,11 @@
 /**
  * 顶部居中 HUD 的村民卡：两行统计（图标 + 数值），跟库存卡同一套排法 ——
- * 第一行总数，第二行工人与闲人。图标跟状态点同一套色（工作绿 / 闲灰），
+ * 第一行总数，第二行工人与闲人。图标跟资源图标同一套彩色画法，
  * 数字不带文字说明，读屏名与悬停走汇总文案。点开人物 modal 看每人。
  */
 import type { VillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
-import { IconHammer, IconLeaf, IconPerson } from '@src/ui/icons'
+import { IconHammer, IconIdle, IconPerson } from '@src/ui/icons'
 
 interface VillagerCardProps {
   /** 村民现状：算汇总 */
@@ -31,7 +31,7 @@ export function VillagerCard(props: VillagerCardProps) {
       <span class="home_rescard-main">
         <span class="home_rescard-row">
           <span class="home_res-item">
-            <span class="home_res-icon home_vstat-icon-total">
+            <span class="home_res-icon">
               <IconPerson size={20} />
             </span>
             <span class="home_res-value">{props.villagers.length}</span>
@@ -40,15 +40,15 @@ export function VillagerCard(props: VillagerCardProps) {
         <span class="home_rescard-sep" aria-hidden="true" />
         <span class="home_rescard-row">
           <span class="home_res-item">
-            <span class="home_res-icon home_vstat-icon-work">
+            <span class="home_res-icon">
               <IconHammer size={20} />
             </span>
             <span class="home_res-value">{working()}</span>
           </span>
           <span class="home_sep" aria-hidden="true" />
           <span class="home_res-item">
-            <span class="home_res-icon home_vstat-icon-idle">
-              <IconLeaf size={20} />
+            <span class="home_res-icon">
+              <IconIdle size={20} />
             </span>
             <span class="home_res-value">{props.villagers.length - working()}</span>
           </span>

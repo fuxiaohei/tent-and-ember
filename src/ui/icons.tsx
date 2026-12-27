@@ -64,22 +64,62 @@ export function IconRecall(props: IconProps) {
   )
 }
 
-/** 村民：一个人的半身 */
+/** 村民：一个人的半身（肤色 + 彩衣，跟资源图标同一套浅填充深描边） */
 export function IconPerson(props: IconProps) {
   return (
     <IconBase size={props.size}>
-      <circle cx="12" cy="8" r="3.6" />
-      <path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6" />
+      <path
+        d="M5.5 20c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2z"
+        fill="#8fc0dc"
+        stroke="#3d6d8c"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <circle cx="12" cy="8.2" r="4" fill="#f2c6a0" stroke="#a97148" stroke-width="1.5" />
     </IconBase>
   )
 }
 
-/** 工作：锤子 */
+/** 工作：木柄铁锤（跟资源图标同一套浅填充深描边） */
 export function IconHammer(props: IconProps) {
   return (
     <IconBase size={props.size}>
-      <path d="M6.5 5h11l-1 4.5h-9z" />
-      <line x1="12" y1="9.5" x2="12" y2="20.5" />
+      <rect
+        x="10.4"
+        y="9.5"
+        width="3.2"
+        height="10.5"
+        rx="1.3"
+        fill="#d8ab72"
+        stroke="#8c6239"
+        stroke-width="1.5"
+      />
+      <rect
+        x="4.5"
+        y="4"
+        width="15"
+        height="6.4"
+        rx="2"
+        fill="#c4c8cc"
+        stroke="#7d858c"
+        stroke-width="1.5"
+      />
+    </IconBase>
+  )
+}
+
+/** 闲人：绿叶（跟资源图标同一套浅填充深描边） */
+export function IconIdle(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path
+        d="M20 4C20 13.4 13.4 20 4 20 4 10.6 10.6 4 20 4z"
+        fill="#93c98f"
+        stroke="#4e8b4a"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <path d="M4 20 15 9" stroke="#4e8b4a" stroke-width="1.5" stroke-linecap="round" />
     </IconBase>
   )
 }

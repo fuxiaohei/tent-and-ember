@@ -274,18 +274,7 @@ button {
   outline-offset: 1px;
 }
 
-/* 村民汇总的三个统计图标：总数墨色、工作绿、闲灰 —— 跟状态点同一套色 */
-.home_vstat-icon-total {
-  color: #3f3f46;
-}
 
-.home_vstat-icon-work {
-  color: #16a34a;
-}
-
-.home_vstat-icon-idle {
-  color: #9ca3af;
-}
 
 /* 人物 modal：遮罩 + 面板，每人一行（名字 / 住处 / 状态 / 工作按钮 + 召回） */
 .home_modal {
