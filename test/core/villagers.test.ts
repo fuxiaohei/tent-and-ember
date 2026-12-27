@@ -9,11 +9,34 @@ import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import {
   VILLAGER_COUNT,
   VILLAGER_NAMES,
+  homeSpots,
   slotOffset,
   villagersAt,
   villagersOutAt,
+  walkTargets,
   workSpot,
 } from '@src/game/core/villagers'
+import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
+
+/** 只装关心格子的格子表 */
+function tilesOf(infos: Record<string, TileInfo>): TileMap {
+  const map = new Map(Object.entries(infos))
+  const get = (coord: { col: number; row: number }): TileInfo | undefined =>
+    map.get(`${coord.col},${coord.row}`)
+  return {
+    get,
+    withoutElement(coord) {
+      const tile = get(coord)
+      if (tile === undefined || tile.element === undefined) return this
+      const next = new Map(map)
+      next.set(`${coord.col},${coord.row}`, { inside: tile.inside, terrain: tile.terrain })
+      return tilesOf(Object.fromEntries(next))
+    },
+    withElement(coord, element) {
+      return tilesOf({ ...Object.fromEntries(map), [`${coord.col},${coord.row}`]: { ...get(coord)!, element } })
+    },
+  }
+}
 
 const camp = { col: 12, row: 15 }
 
@@ -50,6 +73,34 @@ describe('作息', () => {
       false,
       false,
     ])
+  })
+})
+
+describe('闲逛圈', () => {
+  it('营地周围的陆地格才进圈；下一步只走邻格', () => {
+    // 1 号邻居是水、2 号邻居出了地块：都进不了圈
+    const tiles = tilesOf({
+      '0,0': { inside: true, terrain: 'grass' },
+      '1,0': { inside: true, terrain: 'lake' },
+      '0,1': { inside: false, terrain: 'flat' },
+      '-1,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
+      '-1,0': { inside: true, terrain: 'rocky', element: 'many-stones' },
+      '-1,-1': { inside: true, terrain: 'grass' },
+    })
+    const spots = homeSpots({ col: 0, row: 0 }, tiles)
+    expect(spots).toEqual([
+      { col: -1, row: 1 },
+      { col: -1, row: 0 },
+      { col: -1, row: -1 },
+    ])
+    // 从一格出发只收它的邻格：(-1,-1) 不挨着 (-1,1)，不进候选；还没站定时哪都去得
+    expect(walkTargets(spots, { col: -1, row: 1 })).toEqual([{ col: -1, row: 0 }])
+    expect(walkTargets(spots, null)).toBe(spots)
+  })
+
+  it('真图上营地周围总有可走的格子', () => {
+    const land = buildGrandLand({ seed: 7 })
+    expect(homeSpots(land.camp, land.tiles).length).toBeGreaterThan(0)
   })
 })
 

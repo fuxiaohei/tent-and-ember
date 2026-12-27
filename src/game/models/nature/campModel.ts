@@ -1,9 +1,10 @@
 /**
- * 营地住处：彩绘锥形帐篷 + 火堆（泥地 / 围石 / 柴 / 炭）+ 一小垛柴 + 门前的垫子。
+ * 营地住处：彩绘锥形帐篷 + 两段矮木栏 + 火堆（泥地 / 围石 / 柴 / 炭）+ 一小垛柴 + 门前的垫子。
  *
  * 布局照 tiny-town 的基础营地（`models/buildings/campModel.ts`）取建成摆件，
  * 门朝 +z（`tentDoorAngle` = π/2 + yaw，yaw 取 0）；旗杆 / 图腾 / 木栏 / 火焰动画不取。
- * 比例按一格地（`HEX_SIZE = 1`）算，帐篷居中偏后、火堆正前，都在格内。
+ * 比例按一格地（`HEX_SIZE = 1`）算：木栏贴着格边（半径 0.78），帐篷居中偏后、
+ * 火堆正前；栏只拦左右两侧，正面（门口那面）与背面都开着。
  *
  * 与树 / 石头同一套做法：明暗烘进顶点色，不依赖灯光；全部只产出 `BufferGeometry`。
  * 落在营地格心（调用方平移），门口站位见 `campDoorSpot`。
@@ -17,6 +18,7 @@ import {
   pushPebble,
 } from '@src/game/models/kit/primitives'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { pushFenceLine, type FenceLineShape } from '@src/game/models/kit/fence'
 import { quadSide } from '@src/game/models/kit/light'
 import {
   TAU,
@@ -56,6 +58,30 @@ export const CAMP_FABRIC: TentFabric = tentFabricOf({
 
 /** 火堆：正前，进门就是它 */
 export const CAMP_FIRE = { x: 0.08, z: 0.5, baseY: 0.06 } as const
+
+/** 木栏：贴格边的两段短栏，各四根桩 + 两道横杆；0° 是 +x、90° 是 +z（门口那面） */
+export const CAMP_FENCE = {
+  radius: 0.78,
+  height: 0.18,
+  sections: [
+    { from: 145, to: 215, posts: 4 },
+    { from: -35, to: 35, posts: 4 },
+  ],
+} as const
+
+/** 一段弧栏采样成折线（`posts` 根桩 = `posts - 1` 段），走 `pushFenceLine` 拉桩与横杆 */
+function fenceSectionLine(section: {
+  readonly from: number
+  readonly to: number
+  readonly posts: number
+}): FenceLineShape {
+  const points = Array.from({ length: section.posts }, (_, step) => {
+    const angle =
+      ((section.from + ((section.to - section.from) * step) / (section.posts - 1)) * Math.PI) / 180
+    return { x: Math.cos(angle) * CAMP_FENCE.radius, z: Math.sin(angle) * CAMP_FENCE.radius }
+  })
+  return { points, posts: 2, height: CAMP_FENCE.height }
+}
 
 const TURQUOISE = new Color('#219b94')
 
@@ -185,6 +211,9 @@ export function buildCampGeometry(): CampFigure {
   const bodyColors: number[] = []
   pushTent(bodyPositions, bodyColors, CAMP_TENT, 'hearth', CAMP_FABRIC)
   pushDoorMat(bodyPositions, bodyColors)
+  for (const section of CAMP_FENCE.sections) {
+    pushFenceLine(bodyPositions, bodyColors, fenceSectionLine(section))
+  }
   pushFireplace(bodyPositions, bodyColors, CAMP_FIRE)
   pushFirewood(bodyPositions, bodyColors, CAMP_FIRE)
   const shadowPositions: number[] = []

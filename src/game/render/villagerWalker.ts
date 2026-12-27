@@ -4,7 +4,7 @@
  * 只管一棵人怎么挂上去；走位与状态机在 `sceneVillagers`。
  */
 import { Group, type BufferGeometry, type Material } from 'three/webgpu'
-import { hashUnit } from '@src/game/core/random'
+import { hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import {
   VILLAGER_COUNT,
   slotOffset,
@@ -26,6 +26,7 @@ const PACE_MAX = 1.15
 const LANE_SALT = 8819
 const PHASE_SALT = 9901
 const PACE_SALT = 4451
+const WALK_SALT = 7717
 
 export interface Walker {
   readonly id: number
@@ -39,11 +40,17 @@ export interface Walker {
   readonly phase: number
   /** 走路快慢的个性 */
   readonly pace: number
+  /** 闲逛的随机流：同一个人有自己的走法 */
+  readonly rng: () => number
   readonly group: Group
   readonly geometries: BufferGeometry[]
   readonly mounted: ReturnType<typeof mountVillager>
   /** hidden = 在帐篷里；idle = 站着待机；walk = 走路；work = 在工位干活 */
   mode: 'hidden' | 'idle' | 'walk' | 'work'
+  /** 闲逛时站在哪一格（营地周围的格子） */
+  at: TileCoord | null
+  /** 这一站还要待多久（场景秒） */
+  wait: number
   /** 这一段路的两头（世界坐标）与已走 / 时长（场景秒） */
   from: { readonly x: number; readonly z: number }
   to: { readonly x: number; readonly z: number }
@@ -103,10 +110,13 @@ export function createWalkerKit({ root, bodyMaterial, shadowMaterial }: WalkerKi
       lane: (hashUnit(villager.seed, LANE_SALT) - 0.5) * 2 * LANE,
       phase: hashUnit(villager.seed, PHASE_SALT) * Math.PI * 2,
       pace: PACE_MIN + hashUnit(villager.seed, PACE_SALT) * (PACE_MAX - PACE_MIN),
+      rng: mulberry32(mixSeed(villager.seed, WALK_SALT)),
       group,
       geometries,
       mounted,
       mode: 'hidden',
+      at: null,
+      wait: 0,
       from: { x: 0, z: 0 },
       to: { x: 0, z: 0 },
       toYaw: yaw,

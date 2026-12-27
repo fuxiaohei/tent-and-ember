@@ -11,10 +11,17 @@ import {
   type BufferGeometry,
   type Scene,
 } from 'three/webgpu'
-import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import { sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import type { TileMap } from '@src/game/core/hex/tiles'
 import type { GatherResource } from '@src/game/core/resources'
-import { slotOffset, workSpot, type VillagerAction } from '@src/game/core/villagers'
-import { buildCampGeometry, campDoorSpot, CAMP_FIRE } from '@src/game/models/nature/campModel'
+import {
+  homeSpots,
+  slotOffset,
+  walkTargets,
+  workSpot,
+  type VillagerAction,
+} from '@src/game/core/villagers'
+import { buildCampGeometry, campDoorSpot } from '@src/game/models/nature/campModel'
 import { createVillagerBodyMaterial } from '@src/game/render/villagerMount'
 import {
   createWalkerKit,
@@ -47,10 +54,16 @@ export interface VillagerLayer {
 export interface VillagerLayerDeps {
   readonly scene: Scene
   readonly sceneTint: SceneTint
+  /** 格子表：闲逛圈按它取营地周围的陆地格 */
+  readonly tiles: TileMap
 }
 
 /** 走路速度（世界单位 / 场景秒） */
 const WALK_SPEED = 2.2
+
+/** 一站闲逛待多久（场景秒） */
+const IDLE_WAIT_MIN = 1.5
+const IDLE_WAIT_MAX = 4
 
 /** 采集资源 → 干活的动作 */
 const WORK_ACTIONS: Readonly<Record<GatherResource, VillagerAction>> = {
@@ -67,7 +80,7 @@ interface Route {
 }
 
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
-  const { scene, sceneTint } = deps
+  const { scene, sceneTint, tiles } = deps
   const root = new Group()
   scene.add(root)
 
@@ -81,9 +94,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
 
   /** 营地住处：帐篷 / 火堆 / 柴，随第一个快照落到营地格心 */
   let camp: { center: { x: number; z: number }; body: Mesh; shadow: Mesh } | null = null
+  /** 营地周围的闲逛格 */
+  let spots: readonly TileCoord[] = []
   const placeCamp = (home: TileCoord): void => {
     if (camp !== null) return
     const center = tileCenter(home.col, home.row)
+    spots = homeSpots(home, tiles)
     const figure = buildCampGeometry()
     const body = new Mesh(track(figure.body), bodyMaterial)
     const shadow = new Mesh(track(figure.shadow), shadowMaterial)
@@ -107,23 +123,22 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return { x: center.x + door.x, z: center.z + door.z, yaw: door.yaw }
   }
 
-  /** 火堆旁的闲站位：一人一位，面朝火 */
-  const idleSpot = (walker: Walker): { x: number; z: number; yaw: number } => {
-    const center = camp?.center ?? { x: 0, z: 0 }
-    const fire = { x: center.x + CAMP_FIRE.x, z: center.z + CAMP_FIRE.z }
+  /** 闲逛站位：站在这一格自己的站位点上 */
+  const wanderSpot = (walker: Walker): { x: number; z: number; yaw: number } => {
+    const at = walker.at ?? spots[walker.slot % spots.length]
+    if (at === undefined) return doorSpot()
+    const center = tileCenter(at.col, at.row)
     const offset = slotOffset(walker.slot, walker.seed)
-    const x = fire.x + offset.x
-    const z = fire.z + offset.z
-    return { x, z, yaw: Math.atan2(fire.x - x, fire.z - z) }
+    return { x: center.x + offset.x, z: center.z + offset.z, yaw: offset.yaw }
   }
 
-  /** 这份快照该去哪：有工位去工位，天黑回门口，闲着站火堆 */
+  /** 这份快照该去哪：有工位去工位，天黑回门口，闲着在营地周围逛 */
   const spotOf = (pose: VillagerPose, walker: Walker): { x: number; z: number; yaw: number } => {
     if (!pose.out) return doorSpot()
     if (pose.target !== null && pose.resource !== null) {
       return workSpot(pose.target, pose.home, pose.resource)
     }
-    return idleSpot(walker)
+    return wanderSpot(walker)
   }
 
   /** 到站后的姿态：干活 / 待机 / 隐入帐篷 */
@@ -143,6 +158,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.mode = 'idle'
     walker.mounted.setAction('idle')
     kit.swapTool(walker, 'idle')
+    if (walker.at === null || !spots.some((spot) => sameCoord(spot, walker.at))) {
+      walker.at = spots[walker.slot % spots.length] ?? null
+    }
+    walker.wait = IDLE_WAIT_MIN + walker.rng() * (IDLE_WAIT_MAX - IDLE_WAIT_MIN)
   }
 
   /** 起步走一段：从当前站位到目标站位 */
@@ -221,6 +240,21 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       elapsed += scaledSeconds
       let active = false
       for (const walker of walkers.values()) {
+        // 闲站一会，再走到营地周围的下一格
+        if (walker.mode === 'idle') {
+          walker.wait -= scaledSeconds
+          if (walker.wait <= 0) {
+            const around = walkTargets(spots, walker.at)
+            const pool = around.length > 0 ? around : spots
+            const next = pool[Math.floor(walker.rng() * pool.length)] ?? null
+            if (next === null || sameCoord(next, walker.at)) {
+              walker.wait = IDLE_WAIT_MIN
+            } else {
+              walker.at = next
+              walkTo(walker, wanderSpot(walker))
+            }
+          }
+        }
         if (walker.mode === 'walk') {
           walker.timer += scaledSeconds
           const t = walker.duration <= 0 ? 1 : Math.min(1, walker.timer / walker.duration)

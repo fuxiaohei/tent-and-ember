@@ -295,7 +295,7 @@ export async function createHexGridScene(
   const selection = createSelection({ scene, rig, ringGeometry })
 
   // —— 村民：营地与工位之间走位，姿态跟场景钟 ——
-  const villagerLayer = createVillagerLayer({ scene, sceneTint })
+  const villagerLayer = createVillagerLayer({ scene, sceneTint, tiles: liveTiles })
 
   /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
   let shownSeconds = Number.NaN

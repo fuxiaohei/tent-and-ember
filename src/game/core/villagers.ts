@@ -7,7 +7,14 @@
  * 只产出数据，不依赖 three / DOM。
  */
 import { GATHER_HOURS } from '@src/game/core/balance'
-import { sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  neighbors,
+  sameCoord,
+  tileCenter,
+  type TileCoord,
+} from '@src/game/core/hex/coords'
+import { isWaterTerrain } from '@src/game/core/hex/terrain'
+import type { TileMap } from '@src/game/core/hex/tiles'
 import { hashUnit, mixSeed, mulberry32, shuffle } from '@src/game/core/random'
 import type { GatherResource } from '@src/game/core/resources'
 
@@ -101,6 +108,30 @@ export function slotOffset(
     z: Math.sin(angle) * radius,
     yaw: hashUnit(seed, SLOT_YAW_SALT) * Math.PI * 2,
   }
+}
+
+/**
+ * 营地周围的闲逛格：六邻里上得去的陆地格，按固定邻序排。
+ * 营地自己不算 —— 那格上是帐篷。
+ */
+export function homeSpots(camp: TileCoord, tiles: TileMap): readonly TileCoord[] {
+  return neighbors(camp.col, camp.row).filter((coord) => {
+    const tile = tiles.get(coord)
+    return tile !== undefined && tile.inside && !isWaterTerrain(tile.terrain)
+  })
+}
+
+/**
+ * 从这一格能走到的闲逛格：只收它的邻格 —— 相邻两格的直线不穿过营地，
+ * 对角的两个格不从中间直穿。
+ */
+export function walkTargets(
+  spots: readonly TileCoord[],
+  at: TileCoord | null,
+): readonly TileCoord[] {
+  if (at === null) return spots
+  const around = neighbors(at.col, at.row)
+  return spots.filter((coord) => around.some((next) => sameCoord(next, coord)))
 }
 
 /** 干活站位离格心多远：树石格往里站，水格退到岸边 */
