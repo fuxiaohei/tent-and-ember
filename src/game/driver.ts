@@ -42,6 +42,7 @@ import {
   taskAt,
   taskOf,
   villagersAt,
+  villagersOutAt,
   type GatherTask,
   type Villager,
 } from '@src/game/core/villagers'
@@ -232,6 +233,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         home: villager.home,
         target: task?.target ?? null,
         resource: task?.resource ?? null,
+        out: villagersOutAt(clockAt(seconds).hours),
       }
     })
 
@@ -289,11 +291,19 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     if (tasks.length !== beforeTasks.length) scene?.setVillagers(villagerPoses())
   }
 
+  /** 上一次的出门 / 在家：翻转时要推一次快照（人进出帐篷） */
+  let outAt = villagersOutAt(clockAt(seconds).hours)
+
   const step = (realSeconds: number): void => {
     const from = seconds
     seconds = advanceGameSeconds(seconds, realSeconds, speed)
     if (seconds === from) return
     settle()
+    const out = villagersOutAt(clockAt(seconds).hours)
+    if (out !== outAt) {
+      outAt = out
+      scene?.setVillagers(villagerPoses())
+    }
     // 雪量按游戏整点步进：跨了几个整点就补几步
     const hour = Math.floor(seconds / 3600)
     for (let h = snowHour + 1; h <= hour; h++) {

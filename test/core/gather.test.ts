@@ -2,7 +2,7 @@
  * 派工采集的规则：分段速率、派工挑选、结算的账、采完与召回的边界。
  */
 import { describe, expect, it } from 'vitest'
-import { DAY_GAME_SECONDS, GATHER_NIGHT_SLOW } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, GATHER_GAME_SECONDS_WORK, GATHER_NIGHT_SLOW } from '@src/game/core/balance'
 import {
   dispatchGather,
   fishOf,
@@ -78,11 +78,11 @@ describe('采集速率分段', () => {
     const day = gatherPointsBetween('wood', at(1, 10), at(1, 11))
     const night = gatherPointsBetween('wood', at(1, 22), at(1, 23))
     expect(day / night).toBe(GATHER_NIGHT_SLOW)
-    // 16:00→18:00 横跨 17:00 的边界：等于两段各自相加
-    const crossed = gatherPointsBetween('wood', at(1, 16), at(1, 18))
+    // 18:00→20:00 横跨 19:00 的边界：等于两段各自相加
+    const crossed = gatherPointsBetween('wood', at(1, 18), at(1, 20))
     expect(crossed).toBeCloseTo(
-      gatherPointsBetween('wood', at(1, 16), at(1, 17)) +
-        gatherPointsBetween('wood', at(1, 17), at(1, 18)),
+      gatherPointsBetween('wood', at(1, 18), at(1, 19)) +
+        gatherPointsBetween('wood', at(1, 19), at(1, 20)),
       10,
     )
   })
@@ -154,7 +154,7 @@ describe('结算：账与地上分开走', () => {
   it('点数入库连续、树按棵掉：采够一棵倒一棵，采完全清、超采作废', () => {
     const world = worldOf(infos, { trees: [tree(2, 2, 60), tree(2, 2, 40)] })
     const tasks = dispatchGather(crew, [], world, { col: 2, row: 2 }, at(1, 7))!
-    // 白天整 10 小时（7:00–17:00）正好 60 点：第一棵倒、第二棵还在
+    // 7:00→17:00 整 10 个工作小时正好 60 点：第一棵倒、第二棵还在
     const first = settleGather(tasks, world, at(1, 17))
     expect(first.stock.wood).toBe(60)
     expect(first.tasks).toHaveLength(1)
@@ -182,6 +182,24 @@ describe('结算：账与地上分开走', () => {
     expect(again.tasks).toBe(settle.tasks)
     expect(again.world).toBe(settle.world)
     expect(again.stock.fish).toBe(0)
+  })
+
+  it('倒过的不重数：分步结算跨过单棵边界不连环掉', () => {
+    const world = worldOf(infos, { trees: [tree(2, 2, 30), tree(2, 2, 30), tree(2, 2, 30)] })
+    const tasks = dispatchGather(crew, [], world, { col: 2, row: 2 }, at(1, 7))!
+    const wood = (w: GatherWorld): number =>
+      tileResourcesOf(w.props, w.fish, { col: 2, row: 2 }).wood
+    // 采够第一棵：掉一棵
+    const one = settleGather(tasks, world, at(1, 7) + 30 * GATHER_GAME_SECONDS_WORK.wood)
+    expect(wood(one.world)).toBe(60)
+    // 刚过第一棵的量：已掉的不重数，第二棵还在
+    const two = settleGather(one.tasks, one.world, at(1, 7) + 31 * GATHER_GAME_SECONDS_WORK.wood)
+    expect(wood(two.world)).toBe(60)
+    // 过了第二棵的累计量才掉第二棵
+    const three = settleGather(two.tasks, two.world, at(1, 7) + 60 * GATHER_GAME_SECONDS_WORK.wood)
+    expect(wood(three.world)).toBe(30)
+    const four = settleGather(three.tasks, three.world, at(1, 7) + 61 * GATHER_GAME_SECONDS_WORK.wood)
+    expect(wood(four.world)).toBe(30)
   })
 
   it('召回只放人：进度留着、已入库不回滚，再派人接着采不重不漏', () => {

@@ -11,6 +11,7 @@ import {
   VILLAGER_NAMES,
   slotOffset,
   villagersAt,
+  villagersOutAt,
   workSpot,
 } from '@src/game/core/villagers'
 
@@ -36,6 +37,19 @@ describe('村民派生', () => {
         expect(Math.hypot(spots[a]!.x - spots[b]!.x, spots[a]!.z - spots[b]!.z)).toBeGreaterThan(0.2)
       }
     }
+  })
+})
+
+describe('作息', () => {
+  it('07:00–19:00 出门，其余在帐篷里：18 点在外、19 点在家', () => {
+    expect([6, 7, 18, 19, 23, 0].map((hours) => villagersOutAt(hours))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ])
   })
 })
 

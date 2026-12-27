@@ -6,12 +6,28 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
+import { GATHER_HOURS } from '@src/game/core/balance'
 import { sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { hashUnit, mixSeed, mulberry32, shuffle } from '@src/game/core/random'
 import type { GatherResource } from '@src/game/core/resources'
 
 /** 村民人数 */
 export const VILLAGER_COUNT = 4
+
+/**
+ * 村民的动作名：素材与渲染端的关节树共用这一份词表。
+ * 站着待机、走路，以及干活的三样（伐木 / 采石 / 钓鱼）。
+ */
+export type VillagerAction = 'idle' | 'walk' | 'chop' | 'quarry' | 'fish'
+
+/**
+ * 这一刻人该不该在外面：`hours` 用时钟读数（10 分钟整点），
+ * 工作时段（`GATHER_HOURS`，07:00–19:00）出门，其余在帐篷里。
+ * 19:00 整就算在家里，18:50 还在外面。
+ */
+export function villagersOutAt(hours: number): boolean {
+  return hours >= GATHER_HOURS.start && hours < GATHER_HOURS.end
+}
 
 /** 名字表：短、常见、不分性别；洗牌后取前 `VILLAGER_COUNT` 个 */
 export const VILLAGER_NAMES = [

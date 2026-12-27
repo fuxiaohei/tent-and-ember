@@ -1,33 +1,30 @@
 /**
- * 四个村民的走位与姿态：从营地走到工位、站定干活、召回走回去。
+ * 营地与四个村民：帐篷住处、走位状态机、动作与工具。
  *
- * 位姿跟场景钟（`advance` 的 `scaledSeconds`）走：走路上下颠、干活挥斧、闲站微晃。
- * 世界账（派工 / 产量）在 `game/driver.ts`，这里只管画面。
+ * 位姿跟场景钟（`advance` 的 `scaledSeconds`）走；世界账（派工 / 产量）在
+ * `game/driver.ts`，这里只管画面。作息跟快照的 `out`：白天出门上工，
+ * 晚上回帐篷（走到门口隐入），早上在门口现身。
  */
 import {
   Group,
   Mesh,
-  Object3D,
   type BufferGeometry,
   type Scene,
 } from 'three/webgpu'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { GatherResource } from '@src/game/core/resources'
-import { slotOffset, workSpot } from '@src/game/core/villagers'
+import { slotOffset, workSpot, type VillagerAction } from '@src/game/core/villagers'
+import { buildCampGeometry, campDoorSpot, CAMP_FIRE } from '@src/game/models/nature/campModel'
+import { createVillagerBodyMaterial } from '@src/game/render/villagerMount'
 import {
-  VILLAGER_SHOULDER,
-  buildVillagerGeometry,
-  villagerRecipe,
-  type VillagerFigure,
-  type VillagerStyle,
-} from '@src/game/models/villager/villagerModel'
-import {
-  createSheepBodyMaterial,
-  createSheepShadowMaterial,
-} from '@src/game/render/sheepMaterials'
+  createWalkerKit,
+  placeWalker,
+  type Walker,
+} from '@src/game/render/villagerWalker'
+import { createSheepShadowMaterial } from '@src/game/render/sheepMaterials'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
-/** 一个小人的现状快照：住处 / 干活的格 */
+/** 一个小人的现状快照：住处 / 干活的格 / 出门还是在家 */
 export interface VillagerPose {
   readonly id: number
   readonly seed: number
@@ -35,10 +32,12 @@ export interface VillagerPose {
   /** 干活的格；`null` = 回营地 */
   readonly target: TileCoord | null
   readonly resource: GatherResource | null
+  /** 出门（工作时段）/ 在帐篷里 */
+  readonly out: boolean
 }
 
 export interface VillagerLayer {
-  /** 同步现状：目标变了就走过去 / 走回来 */
+  /** 同步现状：目标或作息变了就走过去 / 走回来 */
   setVillagers(list: readonly VillagerPose[]): void
   /** 推进走位与姿态；返回这一拍要不要重画 */
   advance(scaledSeconds: number): boolean
@@ -52,46 +51,19 @@ export interface VillagerLayerDeps {
 
 /** 走路速度（世界单位 / 场景秒） */
 const WALK_SPEED = 2.2
-/** 走路步频（弧度 / 场景秒）：摆臂与上下颠共用 */
-const WALK_RATE = 6
-/** 干活挥斧的频率（弧度 / 场景秒） */
-const WORK_RATE = 3.2
 
-interface Actor {
-  readonly id: number
-  readonly seed: number
-  readonly home: TileCoord
-  target: TileCoord | null
-  resource: GatherResource | null
-  readonly root: Group
-  readonly armL: Object3D
-  readonly armR: Object3D
-  /** 当前站位与朝向 */
-  x: number
-  z: number
-  yaw: number
-  /** 走的起点 / 终点与已走的时间（场景秒） */
-  fromX: number
-  fromZ: number
-  toX: number
-  toZ: number
-  toYaw: number
-  travel: number
-  distance: number
-  mode: 'walk' | 'work' | 'idle'
-  /** 自己的动画钟（场景秒）：姿态用它，走位进度用 `travel` */
-  elapsed: number
-  phase: number
+/** 采集资源 → 干活的动作 */
+const WORK_ACTIONS: Readonly<Record<GatherResource, VillagerAction>> = {
+  wood: 'chop',
+  stone: 'quarry',
+  fish: 'fish',
 }
 
-/** 站位：有工位去工位，没有回营地那一格的站位圈 */
-function spotOf(pose: VillagerPose): { x: number; z: number; yaw: number } {
-  if (pose.target !== null && pose.resource !== null) {
-    return workSpot(pose.target, pose.home, pose.resource)
-  }
-  const center = tileCenter(pose.home.col, pose.home.row)
-  const offset = slotOffset(pose.id % 4, pose.seed)
-  return { x: center.x + offset.x, z: center.z + offset.z, yaw: offset.yaw }
+/** 这个人的画面状态：上一次快照的路由口径 */
+interface Route {
+  target: TileCoord | null
+  resource: GatherResource | null
+  out: boolean
 }
 
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
@@ -100,155 +72,202 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   scene.add(root)
 
   const geometries: BufferGeometry[] = []
-  const figures = new Map<VillagerStyle, VillagerFigure>()
-  const figureOf = (style: VillagerStyle): VillagerFigure => {
-    const cached = figures.get(style)
-    if (cached !== undefined) return cached
-    const figure = buildVillagerGeometry(style)
-    figures.set(style, figure)
-    geometries.push(figure.body, figure.armL, figure.armR, figure.shadow)
-    return figure
+  const track = <T extends BufferGeometry>(geometry: T): T => {
+    geometries.push(geometry)
+    return geometry
   }
-  const bodyMaterial = createSheepBodyMaterial(sceneTint)
+  const bodyMaterial = createVillagerBodyMaterial(sceneTint)
   const shadowMaterial = createSheepShadowMaterial()
 
-  const spawn = (pose: VillagerPose): Actor => {
-    const { style, height } = villagerRecipe(pose.seed)
-    const figure = figureOf(style)
-    const group = new Group()
-    group.scale.setScalar(height)
-    group.add(new Mesh(figure.body, bodyMaterial))
-    const armL = new Object3D()
-    armL.position.set(-VILLAGER_SHOULDER.x, VILLAGER_SHOULDER.y, 0)
-    armL.add(new Mesh(figure.armL, bodyMaterial))
-    const armR = new Object3D()
-    armR.position.set(VILLAGER_SHOULDER.x, VILLAGER_SHOULDER.y, 0)
-    armR.add(new Mesh(figure.armR, bodyMaterial))
-    group.add(armL, armR)
-    group.add(new Mesh(figure.shadow, shadowMaterial))
-    root.add(group)
-    const spot = spotOf(pose)
-    group.position.set(spot.x, 0, spot.z)
-    group.rotation.y = spot.yaw
-    return {
-      id: pose.id,
-      seed: pose.seed,
-      home: pose.home,
-      target: pose.target,
-      resource: pose.resource,
-      root: group,
-      armL,
-      armR,
-      x: spot.x,
-      z: spot.z,
-      yaw: spot.yaw,
-      fromX: spot.x,
-      fromZ: spot.z,
-      toX: spot.x,
-      toZ: spot.z,
-      toYaw: spot.yaw,
-      travel: 0,
-      distance: 0,
-      mode: pose.target === null ? 'idle' : 'work',
-      elapsed: 0,
-      phase: pose.id * 1.7,
-    }
+  /** 营地住处：帐篷 / 火堆 / 柴，随第一个快照落到营地格心 */
+  let camp: { center: { x: number; z: number }; body: Mesh; shadow: Mesh } | null = null
+  const placeCamp = (home: TileCoord): void => {
+    if (camp !== null) return
+    const center = tileCenter(home.col, home.row)
+    const figure = buildCampGeometry()
+    const body = new Mesh(track(figure.body), bodyMaterial)
+    const shadow = new Mesh(track(figure.shadow), shadowMaterial)
+    body.position.set(center.x, 0, center.z)
+    shadow.position.set(center.x, 0, center.z)
+    root.add(body, shadow)
+    camp = { center, body, shadow }
   }
 
-  const actors = new Map<number, Actor>()
+  const kit = createWalkerKit({ root, bodyMaterial, shadowMaterial })
+  const walkers = new Map<number, Walker>()
+  const routes = new Map<number, Route>()
+  /** 第一次出现的人直接站到位上，不从原点走过来 */
+  const placed = new Set<number>()
+  let elapsed = 0
 
-  const walkTo = (actor: Actor, spot: { x: number; z: number; yaw: number }): void => {
-    const dx = spot.x - actor.x
-    const dz = spot.z - actor.z
-    const distance = Math.hypot(dx, dz)
-    if (distance < 0.01) {
-      actor.toX = spot.x
-      actor.toZ = spot.z
-      actor.toYaw = spot.yaw
-      actor.yaw = spot.yaw
-      actor.root.rotation.y = spot.yaw
-      actor.mode = actor.target === null ? 'idle' : 'work'
+  /** 门口的世界站位 */
+  const doorSpot = (): { x: number; z: number; yaw: number } => {
+    const center = camp?.center ?? { x: 0, z: 0 }
+    const door = campDoorSpot()
+    return { x: center.x + door.x, z: center.z + door.z, yaw: door.yaw }
+  }
+
+  /** 火堆旁的闲站位：一人一位，面朝火 */
+  const idleSpot = (walker: Walker): { x: number; z: number; yaw: number } => {
+    const center = camp?.center ?? { x: 0, z: 0 }
+    const fire = { x: center.x + CAMP_FIRE.x, z: center.z + CAMP_FIRE.z }
+    const offset = slotOffset(walker.slot, walker.seed)
+    const x = fire.x + offset.x
+    const z = fire.z + offset.z
+    return { x, z, yaw: Math.atan2(fire.x - x, fire.z - z) }
+  }
+
+  /** 这份快照该去哪：有工位去工位，天黑回门口，闲着站火堆 */
+  const spotOf = (pose: VillagerPose, walker: Walker): { x: number; z: number; yaw: number } => {
+    if (!pose.out) return doorSpot()
+    if (pose.target !== null && pose.resource !== null) {
+      return workSpot(pose.target, pose.home, pose.resource)
+    }
+    return idleSpot(walker)
+  }
+
+  /** 到站后的姿态：干活 / 待机 / 隐入帐篷 */
+  const settleMode = (walker: Walker, pose: VillagerPose): void => {
+    if (!pose.out) {
+      walker.mode = 'hidden'
+      walker.group.visible = false
       return
     }
-    actor.fromX = actor.x
-    actor.fromZ = actor.z
-    actor.toX = spot.x
-    actor.toZ = spot.z
-    actor.toYaw = spot.yaw
-    actor.travel = 0
-    actor.distance = distance
-    actor.mode = 'walk'
-    actor.yaw = Math.atan2(dx, dz)
-    actor.root.rotation.y = actor.yaw
+    walker.group.visible = true
+    if (pose.target !== null && pose.resource !== null) {
+      walker.mode = 'work'
+      walker.mounted.setAction(WORK_ACTIONS[pose.resource])
+      kit.swapTool(walker, WORK_ACTIONS[pose.resource])
+      return
+    }
+    walker.mode = 'idle'
+    walker.mounted.setAction('idle')
+    kit.swapTool(walker, 'idle')
+  }
+
+  /** 起步走一段：从当前站位到目标站位 */
+  const walkTo = (walker: Walker, spot: { x: number; z: number; yaw: number }): void => {
+    walker.from = { x: walker.x, z: walker.z }
+    walker.to = { x: spot.x, z: spot.z }
+    walker.toYaw = spot.yaw
+    walker.timer = 0
+    walker.duration = Math.hypot(spot.x - walker.x, spot.z - walker.z) / (WALK_SPEED * walker.pace)
+    walker.mode = 'walk'
+    walker.mounted.setAction('walk')
   }
 
   return {
     setVillagers(list: readonly VillagerPose[]): void {
-      for (const [id, actor] of [...actors]) {
+      if (list.length > 0) placeCamp(list[0]!.home)
+      for (const [id, walker] of [...walkers]) {
         if (list.some((pose) => pose.id === id)) continue
-        root.remove(actor.root)
-        actors.delete(id)
+        kit.drop(walker)
+        walkers.delete(id)
+        routes.delete(id)
+        placed.delete(id)
       }
       for (const pose of list) {
-        let actor = actors.get(pose.id)
-        if (actor === undefined) {
-          actor = spawn(pose)
-          actors.set(pose.id, actor)
+        let walker = walkers.get(pose.id)
+        if (walker === undefined) {
+          walker = kit.spawn({
+            id: pose.id,
+            name: '',
+            seed: pose.seed,
+            home: pose.home,
+          })
+          walkers.set(pose.id, walker)
+        }
+        const route = routes.get(pose.id)
+        const moved =
+          route === undefined ||
+          route.out !== pose.out ||
+          route.target?.col !== pose.target?.col ||
+          route.target?.row !== pose.target?.row ||
+          route.resource !== pose.resource
+        routes.set(pose.id, {
+          target: pose.target,
+          resource: pose.resource,
+          out: pose.out,
+        })
+        if (!moved) continue
+        const spot = spotOf(pose, walker)
+        if (!placed.has(pose.id)) {
+          // 第一次站到位上：人从帐篷口现身，不从世界原点走过来
+          placed.add(pose.id)
+          walker.x = pose.out ? spot.x : doorSpot().x
+          walker.z = pose.out ? spot.z : doorSpot().z
+          walker.yaw = spot.yaw
+          placeWalker(walker)
+          settleMode(walker, pose)
           continue
         }
-        const moved =
-          pose.target?.col !== actor.target?.col ||
-          pose.target?.row !== actor.target?.row ||
-          pose.resource !== actor.resource
-        actor.target = pose.target
-        actor.resource = pose.resource
-        if (moved) walkTo(actor, spotOf(pose))
+        // 从帐篷里出来：先站到门口，再走向工位 / 火堆
+        if (walker.mode === 'hidden') {
+          const door = doorSpot()
+          walker.x = door.x
+          walker.z = door.z
+          walker.group.visible = true
+        }
+        if (pose.out && pose.target !== null && pose.resource !== null) {
+          kit.swapTool(walker, WORK_ACTIONS[pose.resource])
+        } else {
+          kit.swapTool(walker, 'idle')
+        }
+        walkTo(walker, spot)
       }
     },
     advance(scaledSeconds: number): boolean {
-      if (actors.size === 0) return false
-      for (const actor of actors.values()) {
-        actor.elapsed += scaledSeconds
-        if (actor.mode === 'walk') {
-          actor.travel += scaledSeconds * WALK_SPEED
-          const t = actor.distance <= 0 ? 1 : Math.min(1, actor.travel / actor.distance)
-          actor.x = actor.fromX + (actor.toX - actor.fromX) * t
-          actor.z = actor.fromZ + (actor.toZ - actor.fromZ) * t
-          actor.root.position.set(actor.x, Math.abs(Math.sin(actor.travel * WALK_RATE)) * 0.016, actor.z)
-          if (t >= 1) {
-            actor.mode = actor.target === null ? 'idle' : 'work'
-            actor.yaw = actor.toYaw
-            actor.root.rotation.y = actor.yaw
+      if (walkers.size === 0) return false
+      elapsed += scaledSeconds
+      let active = false
+      for (const walker of walkers.values()) {
+        if (walker.mode === 'walk') {
+          walker.timer += scaledSeconds
+          const t = walker.duration <= 0 ? 1 : Math.min(1, walker.timer / walker.duration)
+          const dx = walker.to.x - walker.from.x
+          const dz = walker.to.z - walker.from.z
+          // 走路让开半条道，两头都收到正位上
+          const length = Math.hypot(dx, dz)
+          const inv = length > 0 ? 1 / length : 0
+          const side = walker.lane * Math.sin(Math.PI * t)
+          walker.x = walker.from.x + dx * t + dz * inv * side
+          walker.z = walker.from.z + dz * t - dx * inv * side
+          if (length > 0) {
+            walker.yaw = Math.atan2(dx, dz)
+            walker.group.rotation.y = walker.yaw
           }
+          if (t >= 1) {
+            walker.x = walker.to.x
+            walker.z = walker.to.z
+            walker.yaw = walker.toYaw
+            walker.group.rotation.y = walker.yaw
+            const route = routes.get(walker.id)
+            settleMode(walker, {
+              id: walker.id,
+              seed: walker.seed,
+              home: walker.home,
+              target: route?.target ?? null,
+              resource: route?.resource ?? null,
+              out: route?.out ?? true,
+            })
+          }
+          active = true
         }
-        const time = actor.elapsed + actor.phase
-        if (actor.mode === 'walk') {
-          const swing = Math.sin(time * WALK_RATE) * 0.55
-          actor.armL.rotation.x = swing
-          actor.armR.rotation.x = -swing
-          actor.root.rotation.x = 0.06
-        } else if (actor.mode === 'work') {
-          actor.root.position.y = 0
-          actor.root.rotation.x = 0.08
-          actor.armL.rotation.x = 0.12
-          actor.armR.rotation.x = -0.6 + Math.sin(time * WORK_RATE) * 1.05
-        } else {
-          actor.root.position.y = 0
-          actor.root.rotation.x = 0
-          const sway = Math.sin(time * 0.8) * 0.08
-          actor.armL.rotation.x = sway
-          actor.armR.rotation.x = -sway
-        }
+        if (walker.mode === 'hidden') continue
+        active = true
+        placeWalker(walker)
+        walker.mounted.pose(elapsed + walker.phase)
       }
-      return true
+      return active
     },
     dispose(): void {
       scene.remove(root)
-      for (const actor of actors.values()) root.remove(actor.root)
-      actors.clear()
+      for (const walker of walkers.values()) kit.drop(walker)
+      walkers.clear()
+      routes.clear()
+      placed.clear()
       for (const geometry of geometries) geometry.dispose()
       geometries.length = 0
-      figures.clear()
       bodyMaterial.dispose()
       shadowMaterial.dispose()
     },

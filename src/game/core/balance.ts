@@ -197,18 +197,18 @@ export const DEFAULT_STOCK: ResourceStock = {
 
 // —— 采集 ——
 
-/** 白天档每点多少游戏秒：树 / 石 / 鱼各一档（首版占位，按实测调） */
+/** 工作时段每点多少游戏秒：树 / 石 / 鱼各一档（首版占位，按实测调） */
 export const GATHER_GAME_SECONDS_WORK: Readonly<Record<GatherResource, number>> = {
   wood: 10 * 60,
   stone: 15 * 60,
   fish: 12 * 60,
 }
 
-/** 工作时段外（清晨 / 黄昏 / 夜晚）慢多少倍 */
+/** 工作时段外（清晨 / 夜晚）慢多少倍 */
 export const GATHER_NIGHT_SLOW = 6
 
-/** 采集的工作时段：白天 07:00–17:00 */
-export const GATHER_HOURS: WorkHours = { start: 7, end: 17 }
+/** 采集的工作时段：07:00–19:00（作息同一个口径） */
+export const GATHER_HOURS: WorkHours = { start: 7, end: 19 }
 
 // —— 积雪覆盖 ——
 

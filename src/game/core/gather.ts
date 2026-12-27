@@ -182,11 +182,13 @@ export function settleGather(
     if (taken < task.amount) {
       // 树 / 石按棵掉、鱼随账递减：地上读数跟着走
       if (task.resource === 'wood') {
-        const fallen = countFallen(nextWorld.props.trees, task.target, taken, (tree) => tree.wood)
+        const dropped = task.amount - tileWoodOf(nextWorld.props, task.target)
+        const fallen = countFallen(nextWorld.props.trees, task.target, taken, dropped, (tree) => tree.wood)
         const props = withoutLeadingTrees(nextWorld.props, task.target, fallen)
         if (props !== nextWorld.props) nextWorld = { ...nextWorld, props }
       } else if (task.resource === 'stone') {
-        const fallen = countFallen(nextWorld.props.rocks, task.target, taken, (rock) => rock.stone)
+        const dropped = task.amount - tileStoneOf(nextWorld.props, task.target)
+        const fallen = countFallen(nextWorld.props.rocks, task.target, taken, dropped, (rock) => rock.stone)
         const props = withoutLeadingRocks(nextWorld.props, task.target, fallen)
         if (props !== nextWorld.props) nextWorld = { ...nextWorld, props }
       } else {
@@ -217,15 +219,19 @@ export function settleGather(
   }
 }
 
-/** 已经掉到第几棵 / 块：按摆放顺序累计，累计量 ≤ `taken` 的都掉了 */
+/**
+ * 已经掉到第几棵 / 块：累计从「已掉的量」接着数（掉过的树不在列表里，
+ * 不能从 0 重数），按摆放顺序累计量 ≤ `taken` 的都掉了。
+ */
 function countFallen<T extends TileCoord>(
   list: readonly T[],
   coord: TileCoord,
   taken: number,
+  dropped: number,
   unit: (item: T) => number,
 ): number {
   let fallen = 0
-  let cumulative = 0
+  let cumulative = dropped
   for (const item of list) {
     if (!sameCoord(item, coord)) continue
     cumulative += unit(item)
