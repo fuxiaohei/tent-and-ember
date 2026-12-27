@@ -25,7 +25,7 @@ src/
 ├── strings/                 English and Chinese dictionaries, number formatting, language storage
 ├── ui/                      Icons, weather / resource icons, language select, dropdowns and option tables
 ├── pages/home/              Hub shell: HomeView + HUD cards (TimeCard / TileInfoCard / FpsCard),
-│                            HomeToolbar (view / time / season / weather) and SettingsPanel + homePrefs
+│                            HomeToolbar (view / time) and SettingsPanel (settings / expand / season / weather) + homePrefs
 └── game/
     ├── core/                Rules and values: balance / time / seasons and weather / snow;
     │                        core/hex/ is the hex map (shape / terrain / trees / rocks / fish / tiles)
@@ -61,6 +61,7 @@ docs/params.json | params.md Auto-generated parameter tables; golden values in t
 | Camera, picking, selection | `render/cameraRig.ts`, `render/scenePointer.ts`, `render/sceneSelection.ts` |
 | Scene layers (ground / terrain surface / grid lines / props / weather) | `render/hexGridScene.ts`, `render/scene*.ts` |
 | Trees / rocks / terrain geometry | `models/nature/`, `models/terrain/`, `models/kit/` |
+| 羊圈与羊群（选址 / 围栏 / 羊的造型与走位） | `core/hex/sheepPen.ts`, `core/hex/grandLand.ts`, `models/nature/sheepPenModel.ts`, `models/villager/sheepModel.ts`, `render/sceneSheepPen.ts`, `render/sheepHerd.ts` |
 | 地图外的云海（边界云雾遮挡） | `render/sceneClouds.ts`（摆位 / 密度 / 尺寸分档）、`models/nature/cloudModel.ts`（云团几何） |
 | UI, copy, icons | `pages/home/`, `strings/`, `ui/` |
 

@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import { TERRAIN_KINDS } from '@src/game/core/balance'
+import { localKey, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  MAX_FRAME,
+  MAX_TIER,
+  TIER_COUNT,
+  foggedCells,
+  inTier,
+  ringCells,
+  tierCells,
+  tierFrame,
+} from '@src/game/core/hex/expand'
+import { buildGrandLand } from '@src/game/core/hex/grandLand'
+
+describe('扩大档位', () => {
+  it('三档窗口居中套嵌，每扩大一档露出的就是那一圈', () => {
+    expect(TIER_COUNT).toBe(3)
+    expect(MAX_TIER).toBe(2)
+    expect({
+      frames: [0, 1, 2].map((tier) => tierFrame(tier)),
+      cells: [0, 1, 2].map((tier) => tierCells(tier).size),
+      rings: [0, 1, 2].map((tier) => ringCells(tier).size),
+    }).toEqual({
+      // 居中：24×30 偏移 12/15，36×45 偏移 6/7（上少一格），48×60 满幅
+      frames: [
+        { cols: 24, rows: 30, x: 12, y: 15 },
+        { cols: 36, rows: 45, x: 6, y: 7 },
+        { cols: 48, rows: 60, x: 0, y: 0 },
+      ],
+      cells: [720, 1620, 2880],
+      rings: [720, 900, 1260],
+    })
+
+    // 套嵌：低档的格永远在高档里；环 = 高档 − 低档
+    expect([...tierCells(0)].every((key) => tierCells(1).has(key))).toBe(true)
+    expect([...tierCells(1)].every((key) => tierCells(2).has(key))).toBe(true)
+    expect([...ringCells(1)].every((key) => inTier(1, key % MAX_FRAME.cols, Math.floor(key / MAX_FRAME.cols)))).toBe(true)
+  })
+
+  it('雾 = 整图减当前窗口；窗口外的格才在雾里', () => {
+    for (let tier = 0; tier <= MAX_TIER; tier++) {
+      const fog = foggedCells(tier)
+      expect(fog.size).toBe(MAX_FRAME.cols * MAX_FRAME.rows - tierCells(tier).size)
+      for (const key of fog) {
+        const col = key % MAX_FRAME.cols
+        const row = Math.floor(key / MAX_FRAME.cols)
+        expect(inTier(tier, col, row)).toBe(false)
+      }
+    }
+  })
+})
+
+describe('大图的资源', () => {
+  it('最小的图里就有石头；黏土与铁只在扩大环，每环一片', () => {
+    const land = buildGrandLand({ seed: 7 })
+    const deposits = land.props.deposits ?? []
+
+    // 起始窗：有石头（岩床 / 砾石边上有石头），没有矿
+    const start = tierCells(0)
+    const startRocks = land.props.rocks.filter((rock) => start.has(localKey(MAX_FRAME, rock.col, rock.row)))
+    expect(startRocks.length).toBeGreaterThan(0)
+    expect(deposits.filter((deposit) => start.has(localKey(MAX_FRAME, deposit.col, deposit.row)))).toEqual([])
+
+    // 每个扩大环：一片黏土 + 一片铁
+    for (let tier = 1; tier < TIER_COUNT; tier++) {
+      const ring = ringCells(tier)
+      const kinds = new Set(
+        deposits
+          .filter((deposit) => ring.has(localKey(MAX_FRAME, deposit.col, deposit.row)))
+          .map((deposit) => deposit.kind),
+      )
+      expect({ tier, kinds: [...kinds].sort() }).toEqual({ tier, kinds: ['clay', 'iron-ore'] })
+    }
+
+    // 矿点进地面元素，且矿点格不长树、不摆石头
+    const depositKeys = new Set(deposits.map((deposit) => `${deposit.col},${deposit.row}`))
+    for (const deposit of deposits) {
+      expect(land.tiles.get(deposit)?.element).toBe(deposit.kind)
+    }
+    for (const tree of land.props.trees) expect(depositKeys.has(`${tree.col},${tree.row}`)).toBe(false)
+    for (const rock of land.props.rocks) expect(depositKeys.has(`${rock.col},${rock.row}`)).toBe(false)
+  })
+
+  it('每个区都有一张图的资源量：起始窗有湖有林', () => {
+    const land = buildGrandLand({ seed: 7 })
+    const start = tierCells(0)
+    let water = 0
+    let forest = 0
+    for (const key of start) {
+      const coord = { col: key % MAX_FRAME.cols, row: Math.floor(key / MAX_FRAME.cols) }
+      const tile = land.tiles.get(coord)
+      if (tile?.terrain === 'lake' || tile?.terrain === 'deeplake') water++
+      if (tile?.element === 'dense-forest' || tile?.element === 'sparse-forest') forest++
+    }
+    expect({ water: water > 0, forest: forest > 0 }).toEqual({ water: true, forest: true })
+  })
+
+  it('羊圈只在扩大环：起始窗没有，每个扩大环保证有一个，圈不跨环', () => {
+    const key = (cell: TileCoord): number => localKey(MAX_FRAME, cell.col, cell.row)
+    for (const terrain of TERRAIN_KINDS) {
+      const land = buildGrandLand({ seed: 7, terrain })
+      const start = tierCells(0)
+      const rings = [1, 2].map((tier) => {
+        const ring = ringCells(tier)
+        return land.pens.filter((pen) => pen.cells.every((cell) => ring.has(key(cell))))
+      })
+      expect({
+        terrain,
+        inStart: land.pens.some((pen) => pen.cells.some((cell) => start.has(key(cell)))),
+        everyRing: rings.every((pens) => pens.length >= 1),
+        onlyInRings: land.pens.length === rings.reduce((sum, pens) => sum + pens.length, 0),
+      }).toEqual({ terrain, inStart: false, everyRing: true, onlyInRings: true })
+    }
+  })
+})

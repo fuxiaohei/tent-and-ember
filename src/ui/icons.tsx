@@ -63,6 +63,18 @@ export function IconReset(props: IconProps) {
   )
 }
 
+/** 扩大地图：四角向外 */
+export function IconExpand(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="9 4 4 4 4 9" />
+      <polyline points="15 4 20 4 20 9" />
+      <polyline points="20 15 20 20 15 20" />
+      <polyline points="4 15 4 20 9 20" />
+    </IconBase>
+  )
+}
+
 /** 拍照：机身 + 镜头 */
 export function IconCamera(props: IconProps) {
   return (

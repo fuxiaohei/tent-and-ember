@@ -24,6 +24,7 @@ export const zhCN = {
     zoomHint: '缩放（滚轮，0.5×–3×）',
     zoomValue,
     photo: '保存照片',
+    expand: '扩大地图',
     photoFailed: '保存失败',
   },
 
@@ -101,6 +102,8 @@ export const zhCN = {
       'sparse-forest': '疏林',
       'many-stones': '多石',
       'few-stones': '少石',
+      clay: '黏土矿',
+      'iron-ore': '铁矿',
     },
     resources: '资源',
     resourceItem: (name: string, value: string) => `${name} ${value}`,

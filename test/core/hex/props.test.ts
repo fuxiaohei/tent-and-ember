@@ -68,6 +68,8 @@ describe('地图上的树与石头', () => {
       expect(tileResourcesOf(props, noFish, treeCell)).toEqual({
         wood,
         stone: 0,
+        clay: 0,
+        iron: 0,
         fish: { current: 0, cap: 0 },
       })
 
@@ -79,6 +81,8 @@ describe('地图上的树与石头', () => {
       expect(tileResourcesOf(props, noFish, rockCell)).toEqual({
         wood: 0,
         stone,
+        clay: 0,
+        iron: 0,
         fish: { current: 0, cap: 0 },
       })
 
@@ -88,6 +92,8 @@ describe('地图上的树与石头', () => {
       expect(tileResourcesOf(props, noFish, emptyTiles[0])).toEqual({
         wood: 0,
         stone: 0,
+        clay: 0,
+        iron: 0,
         fish: { current: 0, cap: 0 },
       })
     }

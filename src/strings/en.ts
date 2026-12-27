@@ -34,6 +34,8 @@ export const en = {
     zoomValue,
     /** 拍照：场景画进 PNG 下载 */
     photo: 'Save photo',
+    /** 扩大一档：雾散开露出下一圈 */
+    expand: 'Expand',
     /** 存不下 PNG 时的提示 */
     photoFailed: 'Save failed',
   },
@@ -145,6 +147,8 @@ export const en = {
       'sparse-forest': 'Sparse forest',
       'many-stones': 'Many stones',
       'few-stones': 'Few stones',
+      clay: 'Clay',
+      'iron-ore': 'Iron ore',
     } satisfies Record<GroundElement, string>,
     /** 资源行的键名 */
     resources: 'Resources',

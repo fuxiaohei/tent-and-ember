@@ -264,7 +264,7 @@ button {
   background: #e4e4e7;
 }
 
-/* 左下角工具栏：视角 + 时间 + 季节 / 天气 */
+/* 左下角工具栏：视角 + 时间 */
 .home_toolbar {
   position: absolute;
   left: 24px;
@@ -428,7 +428,7 @@ button {
   color: #94a3b8;
 }
 
-/* 列表往上开：贴屏幕下沿的下拉（左下工具栏里的）别掉出画面 */
+/* 列表往上开：贴屏幕下沿的下拉（设置面板里的）别掉出画面 */
 .dropdown-up .dropdown-list {
   top: auto;
   bottom: calc(100% + 8px);
@@ -610,6 +610,27 @@ button {
 .home_settings-icon {
   display: inline-flex;
   color: #71717a;
+}
+
+/* 操作行：整行是一个按钮（如「扩大地图」），排版沿用设置行 */
+.home_settings-action {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home_settings-action:hover {
+  background: #f4f4f5;
+}
+
+.home_settings-action:focus-visible {
+  outline: 2px solid #94a3b8;
+  outline-offset: 1px;
 }
 
 /* 开关：关闭灰底，开启松针绿底，白色圆点平移 */

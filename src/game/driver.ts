@@ -9,8 +9,8 @@ import {
   START_GAME_SECONDS,
   type TerrainKind,
 } from '@src/game/core/balance'
-import { DEFAULT_MAP_SIZE, type MapSize } from '@src/game/core/hex/mapSize'
-import { buildStartLand } from '@src/game/core/hex/startLand'
+import { buildGrandLand } from '@src/game/core/hex/grandLand'
+import { MAX_TIER, inTier } from '@src/game/core/hex/expand'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { Terrain } from '@src/game/core/hex/terrain'
@@ -58,6 +58,8 @@ export interface LiteView {
   readonly weather: Weather
   readonly speed: GameSpeed
   readonly snow: SnowCoverStamp
+  /** 当前扩大档位：0 = 起始窗，`MAX_TIER` = 整图 */
+  readonly tier: number
   readonly zoom: number
   readonly stats: SceneStats | null
   readonly tile: TileSelection | null
@@ -72,7 +74,6 @@ export type LiteEvent =
 export interface LiteDriverOptions {
   readonly seed?: number
   readonly terrain?: TerrainKind
-  readonly size?: MapSize
   onEvent?: (event: LiteEvent) => void
 }
 
@@ -95,6 +96,8 @@ export interface LiteDriver {
   setWeather(weather: Weather): void
   /** 跳到那一季的 D1 8:00 */
   setSeason(season: SeasonKind): void
+  /** 扩大一档：雾散开露出下一圈；已是最大档当没点 */
+  expand(): void
   /** 日夜交替：关 = 场景定格白天 */
   setDayNight(enabled: boolean): void
   /** 地形素材：关 = 地表回平色填色，开 = 草叶小花的地表 */
@@ -117,8 +120,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   }
   const seed = options.seed ?? DEFAULT_MAP_SEED
   const terrainKind = options.terrain ?? DEFAULT_TERRAIN
-  const size = options.size ?? DEFAULT_MAP_SIZE
-  const land = buildStartLand({ seed, terrain: terrainKind, size })
+  const land = buildGrandLand({ seed, terrain: terrainKind })
   const name = mapNameOf(seed)
 
   let seconds = START_GAME_SECONDS
@@ -128,6 +130,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   /** 雪量：下雪天逐游戏小时积，其余天气化（`core/snowCover.ts`） */
   let snowLevel = 0
   let snowHour = Math.floor(seconds / 3600)
+  let tier = 0
   let zoom = 1
   let stats: SceneStats | null = null
   let tile: TileSelection | null = null
@@ -160,6 +163,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   }
 
   const tileSelectionOf = (coord: TileCoord): TileSelection | null => {
+    if (!inTier(tier, coord.col, coord.row)) return null
     const info = land.tiles.get(coord)
     if (info === undefined || !info.inside) return null
     return {
@@ -206,6 +210,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         weather,
         speed,
         snow: snowStamp(),
+        tier,
         zoom,
         stats,
         tile,
@@ -239,6 +244,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
           scene = created
           scene.setTime(seconds)
           scene.setSeason(calendarAt(seconds).season)
+          scene.setSheepPens(land.pens)
           scene.setWeather(weather)
           scene.setDayNight(dayNightOn)
           scene.setTerrainSurface(terrainSurfaceOn)
@@ -273,6 +279,12 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     setWeather(next: Weather): void {
       weather = next
       scene?.setWeather(next)
+      emitState(true)
+    },
+    expand(): void {
+      if (tier >= MAX_TIER) return
+      tier++
+      scene?.openRing(tier)
       emitState(true)
     },
     setSeason(next: SeasonKind): void {

@@ -1,16 +1,13 @@
 /**
- * 左下角工具栏：视角控制（平移 / 旋转 / 复原 / 拍照）、时间控制（暂停 / 倍率）与季节、天气下拉。
+ * 左下角工具栏：视角控制（平移 / 旋转 / 复原 / 拍照）、时间控制（暂停 / 倍率）。
  *
  * 只负责显示当前状态、把点击转成回调；相机怎么动由场景里的 `CameraRig` 决定。
  */
 import { For } from 'solid-js'
 import { GAME_SPEEDS, type GameSpeed } from '@src/game/core/gameTime'
-import type { SeasonKind } from '@src/game/core/season'
-import type { Weather } from '@src/game/core/weather'
 import type { CameraMode } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { speedValue } from '@src/strings/format'
-import { Dropdown } from '@src/ui/Dropdown'
 import {
   IconCamera,
   IconPause,
@@ -19,21 +16,15 @@ import {
   IconReset,
   IconRotate,
 } from '@src/ui/icons'
-import { seasonOptions } from '@src/ui/seasonOptions'
-import { weatherOptions } from '@src/ui/weatherOptions'
 
 interface HomeToolbarProps {
   readonly mode: CameraMode
   readonly zoom: number
   readonly speed: GameSpeed
-  readonly season: SeasonKind
-  readonly weather: Weather
   readonly onPickMode: (mode: CameraMode) => void
   readonly onReset: () => void
   readonly onTogglePause: () => void
   readonly onPickSpeed: (speed: GameSpeed) => void
-  readonly onPickSeason: (season: SeasonKind) => void
-  readonly onPickWeather: (weather: Weather) => void
   readonly onPhoto: () => void
 }
 
@@ -120,25 +111,6 @@ export function HomeToolbar(props: HomeToolbarProps) {
             </button>
           )}
         </For>
-      </div>
-
-      <span class="home_toolbar-sep" aria-hidden="true" />
-
-      <div class="home_toolbar-group">
-        <Dropdown
-          options={seasonOptions()}
-          value={props.season}
-          label={strings.season.label}
-          class="dropdown-up"
-          onChange={props.onPickSeason}
-        />
-        <Dropdown
-          options={weatherOptions()}
-          value={props.weather}
-          label={strings.weather.label}
-          class="dropdown-up"
-          onChange={props.onPickWeather}
-        />
       </div>
     </div>
   )

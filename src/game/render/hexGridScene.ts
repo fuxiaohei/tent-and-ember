@@ -10,10 +10,11 @@ import {
   WebGPURenderer,
 } from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { HEX_SIZE, type TileCoord } from '@src/game/core/hex/coords'
+import { HEX_SIZE, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { buildEdgeSegments } from '@src/game/core/hex/grid'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import type { SheepPen } from '@src/game/core/hex/sheepPen'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { dayPhaseAt } from '@src/game/core/dayPhase'
@@ -47,7 +48,9 @@ import { createStatsTicker } from '@src/game/render/sceneStats'
 import type { SceneStats } from '@src/game/render/sceneStats'
 import { createPropLayer } from '@src/game/render/sceneProps'
 import { createCloudLayer } from '@src/game/render/sceneClouds'
+import { createFogLayer } from '@src/game/render/sceneFog'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
+import { createSheepPenLayer, type SheepPenLayer } from '@src/game/render/sceneSheepPen'
 
 /** 线色与影色按昼夜色调乘：白天是原色，夜里一起压暗 */
 const TREE_SHADOW_BASE = new Color(TREE_SHADOW_COLOR)
@@ -79,6 +82,8 @@ export interface HexGridSceneOptions {
   onStatsChange?: (stats: SceneStats) => void
   /** 平移不设边界 */
   readonly freePan?: boolean
+  /** 起始扩大档：0 = 只露起始窗，更大档当已解锁（缺省 0） */
+  readonly tier?: number
 }
 
 export interface HexGridScene {
@@ -96,6 +101,8 @@ export interface HexGridScene {
   capture(): Promise<Blob | null>
   /** 同步树与石头 */
   setProps(props: MapProps): void
+  /** 同步羊圈：雾 / 云盖住的不画，露出后才挂 */
+  setSheepPens(pens: readonly SheepPen[]): void
   /** 同步积雪上下文：雪量变了逐件重上色（直切，布局与 draw call 不变） */
   setSnow(next: SnowCoverStamp): void
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
@@ -108,6 +115,8 @@ export interface HexGridScene {
   setEdgePan(enabled: boolean): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
   advance(scaledSeconds: number, realSeconds: number): void
+  /** 扩大一档：这圈雾上飘散开，雾底的树石重新长出来 */
+  openRing(tier: number): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
   resetView(): void
   dispose(): void
@@ -219,15 +228,24 @@ export async function createHexGridScene(
   /** 当前时刻缓存 */
   let lastTotalSeconds = 0
 
-  // —— 云海：地图外一圈密、越远越大的云团，把背景铺满；云盖住的树石不画 ——
+  // —— 云海：地图外一圈密、越远越大的云团，把背景铺满 ——
   const clouds = createCloudLayer({ scene, grid, sceneTint })
-  const underCloud = (item: { readonly x: number; readonly z: number }): boolean =>
-    clouds.hides(item.x, item.z)
+  // —— 雾：还没露出的扩大环盖在低雾里，扩大的时候这圈雾散开 ——
+  const fog = createFogLayer({
+    scene,
+    seed: grid.seed,
+    tier: options.tier ?? 0,
+    sceneTint,
+  })
+  /** 云和雾盖住的树不画（树会戳出云面）；石头与矿很矮，藏在云影里照画，石面才不空 */
+  const hidden = (item: { readonly x: number; readonly z: number }): boolean =>
+    clouds.hides(item.x, item.z) || fog.hides(item.x, item.z)
 
   // —— 树与石头：给位置，这里批量合成；整片林子 / 整片石滩各占一两个 draw call ——
   const {
     setTrees,
     setRocks,
+    setDeposits,
     recolorSnow,
     treeBatches,
     treeShadowMaterial,
@@ -237,8 +255,9 @@ export async function createHexGridScene(
   } = createPropLayer({
     scene,
     props: {
-      trees: currentProps.trees.filter((tree) => !underCloud(tree)),
-      rocks: currentProps.rocks.filter((rock) => !underCloud(rock)),
+      trees: currentProps.trees.filter((tree) => !hidden(tree)),
+      rocks: currentProps.rocks,
+      deposits: currentProps.deposits ?? [],
     },
     sceneTime,
     sceneTint,
@@ -246,6 +265,29 @@ export async function createHexGridScene(
     season: () => season,
     snow: () => currentSnow,
   })
+
+  // —— 羊圈：雾 / 云盖住的不画，露出后才挂；羊群走位与动作跟着场景时钟走 ——
+  let currentPens: readonly SheepPen[] = []
+  const penLayers = new Map<SheepPen, SheepPenLayer>()
+  const applySheepPens = (pens: readonly SheepPen[]): void => {
+    currentPens = pens
+    const wanted = pens.filter((pen) => !hidden(tileCenter(pen.center.col, pen.center.row)))
+    let changed = false
+    for (const [pen, layer] of [...penLayers]) {
+      if (wanted.includes(pen)) continue
+      layer.dispose()
+      penLayers.delete(pen)
+      changed = true
+    }
+    for (const pen of wanted) {
+      if (penLayers.has(pen)) continue
+      const layer = createSheepPenLayer({ scene, sceneTint, pen })
+      layer.advance(0, dayPhaseAt(lastTotalSeconds).phase !== 'night')
+      penLayers.set(pen, layer)
+      changed = true
+    }
+    if (changed) render()
+  }
 
   const selection = createSelection({ scene, rig, ringGeometry })
 
@@ -265,6 +307,7 @@ export async function createHexGridScene(
     dayTintAt(moment.phase, moment.progress, sceneTint.value)
     rockMaterial.color.copy(sceneTint.value)
     clouds.material.color.copy(sceneTint.value)
+    for (const material of fog.materials) material.color.copy(sceneTint.value)
     gridLines.innerMaterial.color.copy(GRID_LINE_COLOR).multiply(sceneTint.value)
     gridLines.boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
@@ -412,9 +455,14 @@ export async function createHexGridScene(
     setProps(props: MapProps): void {
       if (props === currentProps) return
       currentProps = props
-      setTrees(props.trees.filter((tree) => !underCloud(tree)))
-      setRocks(props.rocks.filter((rock) => !underCloud(rock)))
+      setTrees(props.trees.filter((tree) => !hidden(tree)))
+      setRocks(props.rocks)
+      setDeposits(props.deposits ?? [])
       render()
+    },
+    setSheepPens(pens: readonly SheepPen[]): void {
+      if (pens === currentPens) return
+      applySheepPens(pens)
     },
     setSnow(next: SnowCoverStamp): void {
       if (
@@ -452,6 +500,11 @@ export async function createHexGridScene(
       const propsActive = (currentProps.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const terrainActive = terrainLayer.visible && scaledSeconds > 0
       const terrainFadeActive = terrainLayer.advance(realSeconds)
+      const sheepAwake = dayPhaseAt(lastTotalSeconds).phase !== 'night'
+      let sheepActive = false
+      for (const layer of penLayers.values()) {
+        if (layer.advance(scaledSeconds, sheepAwake)) sheepActive = true
+      }
       if (propsActive || terrainActive) sceneTime.value += scaledSeconds
       // 换季按现实秒淡：暂停时也要走完
       let seasonActive = false
@@ -464,10 +517,13 @@ export async function createHexGridScene(
       const edgePanned = pointer.advance(realSeconds)
       const flying = selection.advance(realSeconds)
       const cloudsActive = clouds.advance(scaledSeconds)
+      const fogActive = fog.advance(scaledSeconds, realSeconds)
       if (
         edgePanned ||
         cloudsActive ||
+        fogActive ||
         propsActive ||
+        sheepActive ||
         terrainActive ||
         terrainFadeActive ||
         cloudActive ||
@@ -480,6 +536,16 @@ export async function createHexGridScene(
         render()
       }
       dayDirty = false
+    },
+    openRing(tier: number): void {
+      fog.openRing(tier)
+      // 雾底的树石重新长出来
+      setTrees(currentProps.trees.filter((tree) => !hidden(tree)))
+      setRocks(currentProps.rocks)
+      setDeposits(currentProps.deposits ?? [])
+      // 雾底的羊圈才挂出来
+      applySheepPens(currentPens)
+      render()
     },
     resetView(): void {
       selection.cancelFly()
@@ -497,7 +563,10 @@ export async function createHexGridScene(
       ground.dispose()
       terrainLayer.dispose()
       disposeProps()
+      for (const layer of penLayers.values()) layer.dispose()
+      penLayers.clear()
       clouds.dispose()
+      fog.dispose()
       weatherLayer.dispose()
       void renderer.dispose()
     },

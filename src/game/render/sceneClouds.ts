@@ -26,8 +26,8 @@ const BANDS: readonly {
   readonly chance: number
   readonly scale: readonly [number, number]
 }[] = [
-  { maxDist: 2, chance: 0.7, scale: [1.9, 2.7] },
-  { maxDist: 5, chance: 0.55, scale: [2.6, 3.5] },
+  { maxDist: 3, chance: 0.7, scale: [1.5, 1.9] },
+  { maxDist: 6, chance: 0.55, scale: [2.2, 3.0] },
   { maxDist: Number.POSITIVE_INFINITY, chance: 0.42, scale: [3.4, 4.6] },
 ]
 /** 摆位抖动：格宽的 ±32%，云才不排成格子 */
@@ -106,7 +106,8 @@ function layoutOf(grid: MapShape): BankItem[] {
 
   const items: BankItem[] = []
   for (const [key, distance] of dist) {
-    if (distance === 0) continue
+    // 贴边一圈不摆云：云退开一点距离，地图边缘的树石矿不被盖住
+    if (distance <= 1) continue
     const [col, row] = key.split(',').map(Number) as [number, number]
     const band = BANDS.findIndex((each) => distance <= each.maxDist)
     const spec = BANDS[band]!

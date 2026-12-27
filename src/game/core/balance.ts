@@ -94,8 +94,8 @@ const mediumBase: TerrainProfile = {
   forestPerPatch: 90,
   forestPatchMin: 5,
   forestPatchMax: 16,
-  lakeTiles: [20, 40],
-  stoneTiles: [25, 35],
+  lakeTiles: [26, 52],
+  stoneTiles: [38, 53],
   lakePatchMin: 8,
   lakeTilesPerPiece: 14,
   lakeCenterDistance: 6,
@@ -107,8 +107,8 @@ const smallBase: TerrainProfile = {
   forestPerPatch: 90,
   forestPatchMin: 5,
   forestPatchMax: 16,
-  lakeTiles: [12, 24],
-  stoneTiles: [14, 20],
+  lakeTiles: [16, 31],
+  stoneTiles: [21, 30],
   lakePatchMin: 5,
   lakeTilesPerPiece: 8,
   lakeCenterDistance: 4,
@@ -147,6 +147,12 @@ export const WOOD_PER_TREE: readonly [number, number] = [30, 40]
 
 /** 每块石头出多少石头：[下限, 上限] 闭区间 */
 export const STONE_PER_ROCK: readonly [number, number] = [120, 150]
+
+/** 一格黏土矿点出多少黏土：[下限, 上限] 闭区间 */
+export const CLAY_PER_DEPOSIT: readonly [number, number] = [100, 200]
+
+/** 一格铁矿点出多少铁矿石：[下限, 上限] 闭区间 */
+export const IRON_ORE_PER_DEPOSIT: readonly [number, number] = [120, 150]
 
 /** 一格鱼的上限：[下限, 上限] 闭区间；没登记的地形没鱼 */
 export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {

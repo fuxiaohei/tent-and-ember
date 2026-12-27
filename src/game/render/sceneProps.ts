@@ -1,5 +1,5 @@
 /**
- * 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各占一两个 draw call。
+ * 树与石头：世界给位置，这里批量合成；整片林子 / 院树 / 整片石滩各占一两个 draw call。
  */
 import {
   BufferGeometry,
@@ -12,6 +12,7 @@ import {
   type Scene,
 } from 'three/webgpu'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
+import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { SeasonKind } from '@src/game/core/season'
 import {
@@ -20,6 +21,12 @@ import {
   pushRock,
   pushRockShadow,
 } from '@src/game/models/nature/rockModel'
+import {
+  DEPOSIT_SHADOW_COLOR,
+  DEPOSIT_SHADOW_OPACITY,
+  pushDeposit,
+  pushDepositShadow,
+} from '@src/game/models/nature/depositModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import {
   createTreeMaterial,
@@ -44,7 +51,7 @@ import {
 import type { TreeItem } from '@src/game/models/types'
 import type { SceneReveal } from '@src/game/render/reveal'
 
-/** 显形时透明队列的分层：石头写深度在前，树随后按它做深度测试 */
+/** 显形时透明队列的分层：石矿写深度在前，树随后按它做深度测试 */
 const ROCK_RENDER_ORDER = 0
 const TREE_RENDER_ORDER = 1
 
@@ -65,9 +72,11 @@ export interface PropLayerDeps {
 export interface PropLayer {
   /** 整片林子换一份：先放掉旧的，再按新列表重画 */
   setTrees(trees: readonly TreeItem[]): void
-  /** 整片石头换一份 */
+  /** 世界的整片石头换一份：采石场采完一格要重画一次 */
   setRocks(rocks: readonly RockPlacement[]): void
-  /** 雪量变了重上色：树批量重算顶点色，石头整批重画；布局与 draw call 都不变 */
+  /** 新土地矿点换一份（目前只在 map 预览 / 素材页用） */
+  setDeposits(deposits: readonly DepositPlacement[]): void
+  /** 雪量变了重上色：树批量重算顶点色，石 / 矿整批重画；布局与 draw call 都不变 */
   recolorSnow(): void
   readonly treeBatches: TreeBatch[]
   readonly treeShadowMaterial: MeshBasicNodeMaterial
@@ -89,8 +98,8 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
   const shadowMaterialOf = (color: string, opacity: number): MeshBasicNodeMaterial =>
     propMaterialOf(createShadowMaterial(color, opacity, reveal?.alpha()))
   const treeShadowMaterial = shadowMaterialOf(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY)
-  // 石色走 vertexColors；淡入只挂 opacityNode，不碰颜色管线。
-  // 显形时石头走透明队列但写深度，树在本层画完后再做深度测试。
+  // 石色走游戏同款 vertexColors；淡入只挂 opacityNode，不碰颜色管线。
+  // 显形时石 / 矿走透明队列但写深度，树在本层画完后再做深度测试。
   const rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial = propMaterialOf(
     reveal === undefined
       ? new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
@@ -107,8 +116,12 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     fading.forceSinglePass = true
   }
   const rockShadowMaterial = shadowMaterialOf(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY)
+  const depositShadowMaterial = shadowMaterialOf(DEPOSIT_SHADOW_COLOR, DEPOSIT_SHADOW_OPACITY)
 
-  /** 这一场景里所有要换季的树：树色烘在顶点色里，换季淡过去交给 `seasonBlend` */
+  /**
+   * 这一场景里所有要换季的树：整片林子一份，每座营地边的那几棵各一份。
+   * 树色烘在顶点色里，换季只重算「后」那一份，淡过去交给 `seasonBlend`。
+   */
   const treeBatches: TreeBatch[] = []
 
   /** 逐件盖雪标：幼林不参与，其余按雪量的哈希阈值挑（`core/snowCover.ts`） */
@@ -138,7 +151,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     return { batch, body, shadow }
   }
 
-  /** 整片林子单独记一组：换一份整批重画，旧几何在这里就放掉，不累积到场景释放 */
+  /** 世界的整片林子单独记一组：采完一格要整批重画，旧几何在这里就放掉，不累积到场景释放 */
   const worldTreeMeshes: Mesh[] = []
   let worldTreeBatch: TreeBatch | null = null
   const clearWorldTrees = (): void => {
@@ -166,10 +179,11 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
 
   setTrees(props.trees)
 
-  /** 整片石头单独记一组：换一份整批重画，旧几何在这儿放掉 */
+  /** 世界的整片石头单独记一组：采完一格整批重画，旧几何在这儿放掉 */
   const worldRockMeshes: Mesh[] = []
-  /** 当前这片石头：雪量变了重上色还要按它重画 */
+  /** 当前这片石头 / 矿点：雪量变了重上色还要按它们重画 */
   let currentRocks: readonly RockPlacement[] = []
+  let currentDeposits: readonly DepositPlacement[] = []
   const clearWorldRocks = (): void => {
     for (const mesh of worldRockMeshes) {
       scene.remove(mesh)
@@ -209,7 +223,52 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
 
   setRocks(props.rocks)
 
-  /** 雪量变了重上色：树批量重算顶点色，石头整批重画；布局与 draw call 都不变 */
+  const worldDepositMeshes: Mesh[] = []
+  const clearWorldDeposits = (): void => {
+    for (const mesh of worldDepositMeshes) {
+      scene.remove(mesh)
+      mesh.geometry.dispose()
+    }
+    worldDepositMeshes.length = 0
+  }
+  const setDeposits = (deposits: readonly DepositPlacement[]): void => {
+    currentDeposits = deposits
+    clearWorldDeposits()
+    if (deposits.length === 0) return
+    const positions: number[] = []
+    const colors: number[] = []
+    const shadows: number[] = []
+    for (const deposit of deposits) {
+      pushDeposit(
+        positions,
+        colors,
+        deposit,
+        deposit.kind === 'iron-ore' ? snowOf('iron', deposit) : 0,
+      )
+      pushDepositShadow(shadows, deposit, SHADOW_LAYER_Y)
+    }
+    const body = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(positions, 3),
+    )
+    body.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    const shadow = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(shadows, 3),
+    )
+    reveal?.attach(body)
+    reveal?.attach(shadow)
+    const bodyMesh = new Mesh(body, rockMaterial)
+    bodyMesh.renderOrder = ROCK_RENDER_ORDER
+    const shadowMesh = new Mesh(shadow, depositShadowMaterial)
+    scene.add(bodyMesh)
+    scene.add(shadowMesh)
+    worldDepositMeshes.push(bodyMesh, shadowMesh)
+  }
+
+  setDeposits(props.deposits ?? [])
+
+  /** 雪量变了重上色：树批量重算顶点色，石 / 矿整批重画；布局与 draw call 都不变 */
   const recolorSnow = (): void => {
     for (const batch of treeBatches) {
       batch.colors.array.set(
@@ -218,11 +277,13 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
       batch.colors.needsUpdate = true
     }
     setRocks(currentRocks)
+    setDeposits(currentDeposits)
   }
 
   return {
     setTrees,
     setRocks,
+    setDeposits,
     recolorSnow,
     treeBatches,
     treeShadowMaterial,
@@ -231,6 +292,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     dispose(): void {
       clearWorldTrees()
       clearWorldRocks()
+      clearWorldDeposits()
       for (const material of propMaterials) material.dispose()
     },
   }

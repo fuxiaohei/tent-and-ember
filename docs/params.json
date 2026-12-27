@@ -41,12 +41,12 @@
             "forestPatchMin": 5,
             "forestPatchMax": 16,
             "lakeTiles": [
-              12,
-              24
+              16,
+              31
             ],
             "stoneTiles": [
-              14,
-              20
+              21,
+              30
             ],
             "lakePatchMin": 5,
             "lakeTilesPerPiece": 8,
@@ -63,12 +63,12 @@
             "forestPatchMin": 7,
             "forestPatchMax": 22,
             "lakeTiles": [
-              12,
-              24
+              16,
+              31
             ],
             "stoneTiles": [
-              14,
-              20
+              21,
+              30
             ],
             "lakePatchMin": 5,
             "lakeTilesPerPiece": 8,
@@ -89,8 +89,8 @@
               32
             ],
             "stoneTiles": [
-              14,
-              20
+              21,
+              30
             ],
             "lakePatchMin": 5,
             "lakeTilesPerPiece": 8,
@@ -107,8 +107,8 @@
             "forestPatchMin": 5,
             "forestPatchMax": 16,
             "lakeTiles": [
-              12,
-              24
+              16,
+              31
             ],
             "stoneTiles": [
               20,
@@ -131,12 +131,12 @@
             "forestPatchMin": 5,
             "forestPatchMax": 16,
             "lakeTiles": [
-              20,
-              40
+              26,
+              52
             ],
             "stoneTiles": [
-              25,
-              35
+              38,
+              53
             ],
             "lakePatchMin": 8,
             "lakeTilesPerPiece": 14,
@@ -153,12 +153,12 @@
             "forestPatchMin": 7,
             "forestPatchMax": 22,
             "lakeTiles": [
-              20,
-              40
+              26,
+              52
             ],
             "stoneTiles": [
-              25,
-              35
+              38,
+              53
             ],
             "lakePatchMin": 8,
             "lakeTilesPerPiece": 14,
@@ -179,8 +179,8 @@
               56
             ],
             "stoneTiles": [
-              25,
-              35
+              38,
+              53
             ],
             "lakePatchMin": 8,
             "lakeTilesPerPiece": 14,
@@ -197,8 +197,8 @@
             "forestPatchMin": 5,
             "forestPatchMax": 16,
             "lakeTiles": [
-              20,
-              40
+              26,
+              52
             ],
             "stoneTiles": [
               35,
@@ -223,6 +223,14 @@
         40
       ],
       "STONE_PER_ROCK": [
+        120,
+        150
+      ],
+      "CLAY_PER_DEPOSIT": [
+        100,
+        200
+      ],
+      "IRON_ORE_PER_DEPOSIT": [
         120,
         150
       ],

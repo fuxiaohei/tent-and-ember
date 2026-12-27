@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { DAY_GAME_SECONDS, SNOW_MAX, START_GAME_SECONDS } from '@src/game/core/balance'
+import { decodeLocalKey } from '@src/game/core/hex/coords'
+import { MAX_FRAME, ringCells } from '@src/game/core/hex/expand'
+import { buildGrandLand } from '@src/game/core/hex/grandLand'
 import { createLiteDriver, type LiteEvent } from '@src/game/driver'
+
+/** 某一环里第一个在岛上的格 */
+function landCellOf(tier: number, seed: number) {
+  const land = buildGrandLand({ seed })
+  for (const key of ringCells(tier)) {
+    const coord = decodeLocalKey(MAX_FRAME, key)
+    if (land.grid.inside.has(key)) return coord
+  }
+  throw new Error(`ring ${tier} has no land cell`)
+}
 
 /** 一游戏小时 = 3 现实秒（1×） */
 const REAL_SECONDS_PER_GAME_HOUR = 3
@@ -67,12 +80,13 @@ describe('lite 驱动', () => {
     expect(driver.view().snow.level).toBe(0)
   })
 
-  it('点选格：换格选中并读到资源，同一格再点收起', () => {
+  it('点选格：换格选中并读到资源，同一格再点收起；雾里的格点不中', () => {
     const { driver, events } = driverOf()
     const land = driver.view()
     expect(land.tile).toBeNull()
 
-    const coord = { col: 5, row: 5 }
+    // 起始窗是 48×60 里居中的 24×30：col 12~35、row 15~44
+    const coord = { col: 20, row: 20 }
     driver.select(coord)
     const picked = driver.view().tile
     expect(picked?.coord).toEqual(coord)
@@ -83,8 +97,35 @@ describe('lite 驱动', () => {
     expect(driver.view().tile).toBeNull()
 
     driver.select(coord)
-    driver.select({ col: 6, row: 5 })
-    expect(driver.view().tile?.coord).toEqual({ col: 6, row: 5 })
+    driver.select({ col: 21, row: 20 })
+    expect(driver.view().tile?.coord).toEqual({ col: 21, row: 20 })
+
+    // 窗口外的格在雾里：点不中
+    driver.select({ col: 5, row: 5 })
+    expect(driver.view().tile).toBeNull()
+  })
+
+  it('扩大：档位逐级到最大封顶，扩大后雾里的格变得可点', () => {
+    const { driver } = driverOf()
+    expect(driver.view().tier).toBe(0)
+
+    // 第二环的陆地格：起始档在雾里点不中，扩大后点得中
+    const ring1 = landCellOf(1, 7)
+    driver.select(ring1)
+    expect(driver.view().tile).toBeNull()
+    driver.expand()
+    expect(driver.view().tier).toBe(1)
+    driver.select(ring1)
+    expect(driver.view().tile?.coord).toEqual(ring1)
+
+    // 第三环的陆地格：扩到最大点得中，再扩大维持在最大档
+    const ring2 = landCellOf(2, 7)
+    driver.expand()
+    driver.expand()
+    driver.expand()
+    expect(driver.view().tier).toBe(2)
+    driver.select(ring2)
+    expect(driver.view().tile?.coord).toEqual(ring2)
   })
 
   it('开局就在 8:00 的春季 D1', () => {

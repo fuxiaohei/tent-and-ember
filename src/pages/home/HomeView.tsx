@@ -5,6 +5,7 @@
 import { Show, createSignal, onCleanup, onMount } from 'solid-js'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import { isFrozenTile, type SeasonKind } from '@src/game/core/season'
+import { MAX_TIER } from '@src/game/core/hex/expand'
 import type { Weather } from '@src/game/core/weather'
 import {
   createLiteDriver,
@@ -145,6 +146,13 @@ export function HomeView() {
           onToggleEdgePan={toggleEdgePan}
           showFps={showFps()}
           onToggleFps={toggleShowFps}
+          tier={view().tier}
+          maxTier={MAX_TIER}
+          onExpand={() => driver.expand()}
+          season={view().season}
+          onPickSeason={pickSeason}
+          weather={view().weather}
+          onPickWeather={pickWeather}
         />
         {/* 顶部居中 HUD 卡片区：时间卡 + 可选的统计卡 */}
         <div class="home_hub">
@@ -162,14 +170,10 @@ export function HomeView() {
           mode={mode()}
           zoom={view().zoom}
           speed={view().speed}
-          season={view().season}
-          weather={view().weather}
           onPickMode={pickMode}
           onReset={() => driver.resetView()}
           onTogglePause={() => driver.togglePause()}
           onPickSpeed={pickSpeed}
-          onPickSeason={pickSeason}
-          onPickWeather={pickWeather}
           onPhoto={takePhoto}
         />
         {/* 右下角地块信息卡 */}
