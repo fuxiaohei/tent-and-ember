@@ -87,9 +87,14 @@ export interface TileWork {
 }
 
 /** 一个村民的现状读数 */
+/** 头像行头：页面只从 driver 取，色板由 models 的配方转出 */
+export { villagerSwatch, type VillagerSwatch } from '@src/game/models/villager/villagerSwatch'
+
 export interface VillagerView {
   readonly id: number
   readonly name: string
+  /** 外貌种子：头像按它取行头（与场景里那个小人同一份配方） */
+  readonly seed: number
   /** 住处那一格 */
   readonly home: TileCoord
   /** 这一刻在不在外面（作息） */
@@ -379,6 +384,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
           return {
             id: villager.id,
             name: villager.name,
+            seed: villager.seed,
             home: villager.home,
             out: villagersOutAt(clock.hours),
             phase: worker?.phase ?? 'off',

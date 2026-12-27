@@ -7,6 +7,7 @@
 import { For, Index, Show, createSignal } from 'solid-js'
 import { BASIC_RESOURCE_KINDS, type GatherResource } from '@src/game/core/resources'
 import { VILLAGER_CARRY_POINTS, type VillagerView } from '@src/game/driver'
+import { VillagerAvatar } from '@src/pages/home/VillagerAvatar'
 import { strings } from '@src/strings'
 
 interface VillagerModalProps {
@@ -72,7 +73,10 @@ export function VillagerModal(props: VillagerModalProps) {
         <Index each={props.villagers}>
           {(villager) => (
             <div class="home_modal-row">
-              <span class="home_modal-name">{villager().name}</span>
+              <span class="home_modal-name">
+                <VillagerAvatar seed={villager().seed} />
+                {villager().name}
+              </span>
               <span class="home_modal-home">{strings.villagers.homeName}</span>
               <span class="home_modal-status">{statusOf(villager())}</span>
               <span class="home_modal-carry">
