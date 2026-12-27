@@ -104,6 +104,15 @@ export const zhCN = {
     homeName: '营地',
     /** 工作区的段标题 */
     workTitle: '工作',
+    /** 搜索框占位与读屏名 */
+    search: '搜索村民…',
+    /** 筛选：全部 */
+    filterAll: '全部',
+    /** 排序 */
+    sortName: '按名称',
+    sortStatus: '按状态',
+    /** 搜索 / 筛选没结果 */
+    noMatch: '没有匹配的村民',
     /** 卡片上的短状态：跟着状态点走 */
     statusShort: {
       work: '工作中',

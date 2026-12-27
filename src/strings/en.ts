@@ -146,6 +146,15 @@ export const en = {
     homeName: 'Basecamp',
     /** 工作区的段标题 */
     workTitle: 'Work',
+    /** 搜索框占位与读屏名 */
+    search: 'Search villagers…',
+    /** 筛选：全部 */
+    filterAll: 'All',
+    /** 排序 */
+    sortName: 'By name',
+    sortStatus: 'By status',
+    /** 搜索 / 筛选没结果 */
+    noMatch: 'No matching villagers',
     /** 卡片上的短状态：跟着状态点走 */
     statusShort: {
       work: 'Working',
