@@ -1,10 +1,10 @@
 /**
- * 派工采集的规则：分段速率、派工挑选、结算的账、采完与召回的边界。
+ * 派工采集的规则：分段速率、自动选格与换工、结算的账、采完与召回的边界。
  */
 import { describe, expect, it } from 'vitest'
 import { DAY_GAME_SECONDS, GATHER_GAME_SECONDS_WORK, GATHER_NIGHT_SLOW } from '@src/game/core/balance'
 import {
-  dispatchGather,
+  assignWork,
   fishOf,
   gatherPointsBetween,
   gatherResourceAt,
@@ -13,6 +13,7 @@ import {
   type GatherWorld,
 } from '@src/game/core/gather'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { MAX_TIER } from '@src/game/core/hex/expand'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { MapProps } from '@src/game/core/hex/props'
 import { tileResourcesOf } from '@src/game/core/hex/props'
@@ -97,51 +98,132 @@ describe('采集速率分段', () => {
   })
 })
 
-describe('派工', () => {
+describe('自动选格与换工', () => {
+  /** home (0,0) 同一行上按列远近摆开：石 1、木 2、鱼 3、木 4、矿点 5、鱼 6、空地 7 */
   const infos: Record<string, TileInfo> = {
-    '2,2': { inside: true, terrain: 'forest', element: 'dense-forest' },
-    '3,3': { inside: true, terrain: 'rocky', element: 'many-stones' },
-    '4,4': { inside: true, terrain: 'lake' },
-    '5,5': { inside: true, terrain: 'grass', element: 'clay' },
-    '6,6': { inside: true, terrain: 'grass' },
+    '1,0': { inside: true, terrain: 'rocky', element: 'many-stones' },
+    '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+    '3,0': { inside: true, terrain: 'lake' },
+    '4,0': { inside: true, terrain: 'forest', element: 'sparse-forest' },
+    '5,0': { inside: true, terrain: 'grass', element: 'clay' },
+    '6,0': { inside: true, terrain: 'lake' },
+    '7,0': { inside: true, terrain: 'grass' },
   }
   const world = worldOf(
     infos,
-    { trees: [tree(2, 2, 30), tree(2, 2, 40)], rocks: [rock(3, 3, 60)] },
-    { '4,4': { cap: 80, current: 80 } },
+    {
+      trees: [tree(2, 0, 30), tree(2, 0, 40), tree(4, 0, 20), tree(4, 0, 30)],
+      rocks: [rock(1, 0, 60)],
+    },
+    { '3,0': { cap: 80, current: 80 }, '6,0': { cap: 60, current: 60 } },
   )
 
   it('按格的元素定资源，矿点与没资源的格拒绝', () => {
-    expect(gatherResourceAt(world, { col: 2, row: 2 })).toBe('wood')
-    expect(gatherResourceAt(world, { col: 3, row: 3 })).toBe('stone')
-    expect(gatherResourceAt(world, { col: 4, row: 4 })).toBe('fish')
-    expect(gatherResourceAt(world, { col: 5, row: 5 })).toBeNull()
-    expect(gatherResourceAt(world, { col: 6, row: 6 })).toBeNull()
+    expect({
+      wood: gatherResourceAt(world, { col: 2, row: 0 }),
+      stone: gatherResourceAt(world, { col: 1, row: 0 }),
+      fish: gatherResourceAt(world, { col: 3, row: 0 }),
+      clay: gatherResourceAt(world, { col: 5, row: 0 }),
+      empty: gatherResourceAt(world, { col: 7, row: 0 }),
+    }).toEqual({ wood: 'wood', stone: 'stone', fish: 'fish', clay: null, empty: null })
   })
 
-  it('派工挑 id 最小的闲人，amount 取当时地上总量', () => {
-    const first = dispatchGather(crew, [], world, { col: 2, row: 2 }, at(1, 8))!
-    expect(first[0]!.villagerId).toBe(0)
-    expect(first[0]!.resource).toBe('wood')
-    expect(first[0]!.amount).toBe(70)
-    const second = dispatchGather(crew, first, world, { col: 3, row: 3 }, at(1, 8))!
-    expect(second[1]!.villagerId).toBe(1)
-    expect(second[1]!.amount).toBe(60)
+  it('派工作自动就近选格：一人一片，第二个人落次近的格；amount 取当时地上总量', () => {
+    const first = assignWork(crew, [], world, 0, 'fish', MAX_TIER, at(1, 8))!
+    const second = assignWork(crew, first, world, 1, 'fish', MAX_TIER, at(1, 8))!
+    expect({ first: first[0], second: second[1] }).toMatchObject({
+      first: { villagerId: 0, target: { col: 3, row: 0 }, resource: 'fish', amount: 80 },
+      second: { villagerId: 1, target: { col: 6, row: 0 }, resource: 'fish', amount: 60 },
+    })
   })
 
-  it('一格一人、没闲人派不动、矿点派不动', () => {
-    const task = dispatchGather(crew, [], world, { col: 2, row: 2 }, at(1, 8))!
-    expect(dispatchGather(crew, task, world, { col: 2, row: 2 }, at(1, 8))).toBeNull()
-    const busy: readonly GatherTask[] = crew.map((villager, id) => ({
-      villagerId: villager.id,
-      target: { col: 9, row: id },
-      resource: 'wood',
-      amount: 1,
-      taken: 0,
-      lastAt: 0,
-    }))
-    expect(dispatchGather(crew, busy, world, { col: 3, row: 3 }, at(1, 8))).toBeNull()
-    expect(dispatchGather(crew, [], world, { col: 5, row: 5 }, at(1, 8))).toBeNull()
+  it('同距按 row、col 定序：一样近的三片依次落人', () => {
+    // (2,0) / (1,1) / (0,2) 离 (0,0) 都是 2 步
+    const tied = worldOf(
+      {
+        '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '1,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '0,2': { inside: true, terrain: 'forest', element: 'dense-forest' },
+      },
+      { trees: [tree(2, 0, 30), tree(1, 1, 30), tree(0, 2, 30)] },
+    )
+    let tasks = assignWork(crew, [], tied, 0, 'wood', MAX_TIER, at(1, 8))!
+    tasks = assignWork(crew, tasks, tied, 1, 'wood', MAX_TIER, at(1, 8))!
+    tasks = assignWork(crew, tasks, tied, 2, 'wood', MAX_TIER, at(1, 8))!
+    expect(tasks.map((task) => task.target)).toMatchObject([
+      { col: 2, row: 0 },
+      { col: 1, row: 1 },
+      { col: 0, row: 2 },
+    ])
+  })
+
+  it('召回留下的进度格接着采：taken 留着、lastAt 接上', () => {
+    const waiting: readonly GatherTask[] = [
+      {
+        villagerId: null,
+        target: { col: 2, row: 0 },
+        resource: 'wood',
+        amount: 70,
+        taken: 20,
+        lastAt: at(1, 8),
+      },
+    ]
+    const next = assignWork(crew, waiting, world, 1, 'wood', MAX_TIER, at(1, 9))!
+    expect(next).toHaveLength(1)
+    expect(next[0]).toMatchObject({
+      villagerId: 1,
+      target: { col: 2, row: 0 },
+      taken: 20,
+      lastAt: at(1, 9),
+    })
+  })
+
+  it('同工再点原样交回；没格可派（都占着 / 人不存在）交回 null', () => {
+    const first = assignWork(crew, [], world, 0, 'wood', MAX_TIER, at(1, 8))!
+    expect(assignWork(crew, first, world, 0, 'wood', MAX_TIER, at(1, 9))).toBe(first)
+    const crowded = assignWork(crew, first, world, 1, 'wood', MAX_TIER, at(1, 8))!
+    expect(assignWork(crew, crowded, world, 2, 'wood', MAX_TIER, at(1, 8))).toBeNull()
+    expect(assignWork(crew, crowded, world, 99, 'wood', MAX_TIER, at(1, 8))).toBeNull()
+  })
+
+  it('换工直接换：旧格进度留着；新工没格可派就整个当没点', () => {
+    const fishing: readonly GatherTask[] = [
+      {
+        villagerId: 0,
+        target: { col: 3, row: 0 },
+        resource: 'fish',
+        amount: 80,
+        taken: 10,
+        lastAt: at(1, 8),
+      },
+    ]
+    // 木有格：放掉鱼格直奔 (2,0)，鱼格的进度留着
+    const swapped = assignWork(crew, fishing, world, 0, 'wood', MAX_TIER, at(1, 9))!
+    expect({
+      left: swapped.find((task) => task.resource === 'fish'),
+      next: swapped.find((task) => task.villagerId === 0),
+    }).toMatchObject({
+      left: { villagerId: null, target: { col: 3, row: 0 }, taken: 10 },
+      next: { target: { col: 2, row: 0 }, resource: 'wood' },
+    })
+    // 木被占光：整个当没点，人留在鱼格上
+    const busyWorld = worldOf(
+      {
+        '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+        '3,0': { inside: true, terrain: 'lake' },
+      },
+      { trees: [tree(2, 0, 30)] },
+      { '3,0': { cap: 80, current: 80 } },
+    )
+    const busy: readonly GatherTask[] = [
+      { villagerId: 1, target: { col: 2, row: 0 }, resource: 'wood', amount: 30, taken: 0, lastAt: at(1, 8) },
+      fishing[0]!,
+    ]
+    expect(assignWork(crew, busy, busyWorld, 0, 'wood', MAX_TIER, at(1, 9))).toBeNull()
+    expect(busy.find((task) => task.villagerId === 0)).toMatchObject({
+      target: { col: 3, row: 0 },
+      resource: 'fish',
+    })
   })
 })
 
@@ -153,7 +235,7 @@ describe('结算：账与地上分开走', () => {
 
   it('点数入库连续、树按棵掉：采够一棵倒一棵，采完全清、超采作废', () => {
     const world = worldOf(infos, { trees: [tree(2, 2, 60), tree(2, 2, 40)] })
-    const tasks = dispatchGather(crew, [], world, { col: 2, row: 2 }, at(1, 7))!
+    const tasks = assignWork(crew, [], world, 0, 'wood', MAX_TIER, at(1, 7))!
     // 7:00→17:00 整 10 个工作小时正好 60 点：第一棵倒、第二棵还在
     const first = settleGather(tasks, world, at(1, 17))
     expect(first.stock.wood).toBe(60)
@@ -171,7 +253,7 @@ describe('结算：账与地上分开走', () => {
 
   it('鱼随账递减、采完归零；同一时刻重复结算不加账', () => {
     const world = worldOf(infos, {}, { '4,4': { cap: 80, current: 80 } })
-    const tasks = dispatchGather(crew, [], world, { col: 4, row: 4 }, at(1, 8))!
+    const tasks = assignWork(crew, [], world, 0, 'fish', MAX_TIER, at(1, 8))!
     const settle = settleGather(tasks, world, at(1, 12))
     expect(settle.stock.fish).toBeGreaterThan(0)
     expect(fishOf(settle.world, { col: 4, row: 4 })).toBeCloseTo(
@@ -186,7 +268,7 @@ describe('结算：账与地上分开走', () => {
 
   it('倒过的不重数：分步结算跨过单棵边界不连环掉', () => {
     const world = worldOf(infos, { trees: [tree(2, 2, 30), tree(2, 2, 30), tree(2, 2, 30)] })
-    const tasks = dispatchGather(crew, [], world, { col: 2, row: 2 }, at(1, 7))!
+    const tasks = assignWork(crew, [], world, 0, 'wood', MAX_TIER, at(1, 7))!
     const wood = (w: GatherWorld): number =>
       tileResourcesOf(w.props, w.fish, { col: 2, row: 2 }).wood
     // 采够第一棵：掉一棵
@@ -204,7 +286,7 @@ describe('结算：账与地上分开走', () => {
 
   it('召回只放人：进度留着、已入库不回滚，再派人接着采不重不漏', () => {
     const world = worldOf(infos, { trees: [tree(2, 2, 60)] })
-    const tasks = dispatchGather(crew, [], world, { col: 2, row: 2 }, at(1, 7))!
+    const tasks = assignWork(crew, [], world, 0, 'wood', MAX_TIER, at(1, 7))!
     const half = settleGather(tasks, world, at(1, 9))
     expect(half.tasks[0]!.taken).toBe(12)
     expect(half.stock.wood).toBe(12)
@@ -214,7 +296,7 @@ describe('结算：账与地上分开走', () => {
     expect(recalled[0]!.taken).toBe(12)
     expect(half.world.props.trees).toHaveLength(1)
     // 派不动没资源的格；接上进度的格从 taken 处续采，总量不重不漏
-    const resumed = dispatchGather(crew, recalled, half.world, { col: 2, row: 2 }, at(1, 9))!
+    const resumed = assignWork(crew, recalled, half.world, 0, 'wood', MAX_TIER, at(1, 9))!
     expect(resumed[0]!.villagerId).toBe(0)
     const done = settleGather(resumed, half.world, at(1, 17))
     expect(done.stock.wood).toBe(48)

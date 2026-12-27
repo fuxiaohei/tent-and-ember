@@ -11,10 +11,12 @@ import {
 } from '@src/game/core/balance'
 import { workSecondsBetween } from '@src/game/core/gameTime'
 import {
+  hexDistance,
   sameCoord,
   tileKey,
   type TileCoord,
 } from '@src/game/core/hex/coords'
+import { tierFrame } from '@src/game/core/hex/expand'
 import type { FishStock } from '@src/game/core/hex/fish'
 import { withFishCurrent } from '@src/game/core/hex/fish'
 import {
@@ -93,38 +95,76 @@ export function gatherPointsBetween(
 }
 
 /**
- * 派工：闲人里 id 最小的接单去采这一格，交回下一版任务表；
- * 矿点 / 没资源的格 / 一格已有工人 / 没闲人 → `null`。
- * 新任务的 `amount` 取当时地上总量；接进度空着的格从 `taken` 处接着采。
+ * 自动选格：这一工种离家最近的可采格 —— 有主的格跳过（一格一人），
+ * 召回留下的空进度格可选（接着采）。候选只看当前档位露出的格；
+ * 没得采交回 `null`。同距按 row、col 定序。
  */
-export function dispatchGather(
+export function pickWorkTile(
+  world: GatherWorld,
+  tasks: readonly GatherTask[],
+  resource: GatherResource,
+  home: TileCoord,
+  tier: number,
+): TileCoord | null {
+  const window = tierFrame(tier)
+  let picked: TileCoord | null = null
+  let pickedDist = 0
+  for (let row = window.y; row < window.y + window.rows; row++) {
+    for (let col = window.x; col < window.x + window.cols; col++) {
+      const coord = { col, row }
+      if (gatherResourceAt(world, coord) !== resource) continue
+      const resting = taskAt(tasks, coord)
+      if (resting !== undefined && resting.villagerId !== null) continue
+      const dist = hexDistance(home, coord)
+      const nearer =
+        picked === null ||
+        dist < pickedDist ||
+        (dist === pickedDist && (row < picked.row || (row === picked.row && col < picked.col)))
+      if (nearer) {
+        picked = coord
+        pickedDist = dist
+      }
+    }
+  }
+  return picked
+}
+
+/**
+ * 派工作：按工种自动选格（`pickWorkTile`），不点格。
+ * 同工再点原样不动；换工先看新工有没有格（没格整个当没点，人留在原工作）再放旧格；
+ * 空进度格接着采（`taken` 留着），新格起任务、`amount` 取当时地上总量。
+ * 人不存在 / 没格可派 → `null`。
+ */
+export function assignWork(
   villagers: readonly Villager[],
   tasks: readonly GatherTask[],
   world: GatherWorld,
-  coord: TileCoord,
+  villagerId: number,
+  resource: GatherResource,
+  tier: number,
   now: number,
 ): readonly GatherTask[] | null {
-  const resource = gatherResourceAt(world, coord)
-  if (resource === null) return null
-  let picked: Villager | null = null
-  for (const villager of villagers) {
-    if (taskOf(tasks, villager.id) !== undefined) continue
-    if (picked === null || villager.id < picked.id) picked = villager
-  }
-  if (picked === null) return null
-  const resting = taskAt(tasks, coord)
+  const villager = villagers.find((item) => item.id === villagerId)
+  if (villager === undefined) return null
+  const current = taskOf(tasks, villagerId)
+  if (current?.resource === resource) return tasks
+  const target = pickWorkTile(world, tasks, resource, villager.home, tier)
+  if (target === null) return null
+  const free = current === undefined ? tasks : recallGather(tasks, villagerId)
+  const resting = taskAt(free, target)
   if (resting !== undefined) {
-    // 一格一人：进度空着的格接上，有工人的格派不动
-    if (resting.villagerId !== null) return null
-    return tasks.map((task) =>
-      task === resting ? { ...task, villagerId: picked!.id, lastAt: now } : task,
-    )
+    return free.map((task) => (task === resting ? { ...task, villagerId, lastAt: now } : task))
   }
-  const amount = tileAmountOf(world, coord, resource)
-  if (amount <= 0) return null
   return [
-    ...tasks,
-    { villagerId: picked.id, target: coord, resource, amount, taken: 0, lastAt: now },
+    ...free,
+    {
+      villagerId,
+      target,
+      resource,
+      amount: tileAmountOf(world, target, resource),
+      taken: 0,
+      lastAt: now,
+    },
   ]
 }
 

@@ -22,6 +22,7 @@ import { SettingsPanel } from '@src/pages/home/SettingsPanel'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeCard } from '@src/pages/home/TimeCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
+import { VillagerModal } from '@src/pages/home/VillagerModal'
 import { PREFS, readPref, writePref } from '@src/pages/home/homePrefs'
 
 /** 照片文件名的时间戳，如 "20261226-191200" */
@@ -39,6 +40,8 @@ export function HomeView() {
   const [failure, setFailure] = createSignal<'unsupported' | null>(null)
   const [toast, setToast] = createSignal<'photoFailed' | null>(null)
   const [showFps, setShowFps] = createSignal(readPref(PREFS.showFps, false))
+  /** 人物 modal 开着没有 */
+  const [showVillagers, setShowVillagers] = createSignal(false)
   let toastTimer = 0
 
   /** 开关偏好落进驱动层：场景没起来时驱动层先存着，就绪照现值落进场景 */
@@ -165,7 +168,7 @@ export function HomeView() {
             weather={view().weather}
           />
           <ResourceCard stock={view().stock} />
-          <VillagerCard villagers={view().villagers} />
+          <VillagerCard villagers={view().villagers} onOpen={() => setShowVillagers(true)} />
           <Show when={showFps()}>
             <FpsCard stats={view().stats} />
           </Show>
@@ -180,17 +183,19 @@ export function HomeView() {
           onPickSpeed={pickSpeed}
           onPhoto={takePhoto}
         />
-        {/* 右下角地块信息卡：有资源的格带派工 / 召回 */}
+        {/* 右下角地块信息卡：只读 + 镜头按钮；派工在人物 modal */}
         <Show when={view().tile}>
           {(tile) => (
-            <TileInfoCard
-              {...tile()}
-              onCenter={() => driver.centerOn(tile().coord)}
-              canDispatch={view().villagers.some((villager) => villager.target === null)}
-              onDispatch={() => driver.dispatch(tile().coord)}
-              onRecall={(id) => driver.recall(id)}
-            />
+            <TileInfoCard {...tile()} onCenter={() => driver.centerOn(tile().coord)} />
           )}
+        </Show>
+        <Show when={showVillagers()}>
+          <VillagerModal
+            villagers={view().villagers}
+            onAssign={(id, work) => driver.assignWork(id, work)}
+            onRecall={(id) => driver.recall(id)}
+            onClose={() => setShowVillagers(false)}
+          />
         </Show>
       </Show>
       <Show when={toast()}>

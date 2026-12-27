@@ -88,15 +88,39 @@ export const zhCN = {
     },
   },
 
-  /** 村民卡与地块卡的派工按钮 */
+  /** 村民卡汇总、人物 modal */
   villagers: {
     label: '村民',
-    idle: '闲着',
-    working: (resource: string, at: string) => `${at} 采${resource}`,
+    /** 汇总一行，如 "村民 4 · 工作 2 · 闲 2" */
+    summary: (total: number, working: number, idle: number) =>
+      `村民 ${total} · 工作 ${working} · 闲 ${idle}`,
+    columns: {
+      name: '名字',
+      home: '住处',
+      status: '状态',
+      actions: '操作',
+    },
+    homeName: '营地',
+    /** 状态：在某格干某工作，如 "伐木中 · 12,5" */
+    statusWorking: (work: string, at: string) => `${work}中 · ${at}`,
+    statusWandering: '闲逛中',
+    statusResting: '休息中',
+    /** 坐标，如 "12,5" */
     at: (col: number, row: number) => `${col},${row}`,
-    dispatch: '派工',
+    /** 召回：人回住所闲逛，格上的进度留着 */
     recall: '召回',
-    busy: '没有闲人',
+    close: '关闭',
+    /** 派不出去的提示 */
+    noWork: (work: string) => `附近没有可${work}的格子`,
+  },
+
+  /** 工作名：跟采集资源一一对应 */
+  works: {
+    name: {
+      wood: '伐木',
+      stone: '采石',
+      fish: '钓鱼',
+    },
   },
 
   /** 地块信息卡：坐标 + 地形 / 地面元素 / 资源读数 */

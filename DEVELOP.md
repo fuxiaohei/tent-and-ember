@@ -23,7 +23,8 @@ src/
 ├── strings/                 English and Chinese dictionaries, number formatting, language storage
 ├── ui/                      Icons, weather / resource icons, language select, dropdowns and option tables
 ├── pages/home/              Hub shell: HomeView + HUD cards (TimeCard / ResourceCard / VillagerCard / TileInfoCard / FpsCard),
-│                            HomeToolbar (view / time) and SettingsPanel (settings / expand / season / weather) + homePrefs
+│                            HomeToolbar (view / time) and SettingsPanel (settings / expand / season / weather) + homePrefs;
+│                            VillagerModal (per-villager work assignment / recall)
 └── game/
     ├── core/                Rules and values: balance / resources / time / seasons and weather / snow / villagers / gather;
     │                        core/hex/ is the hex map (shape / terrain / trees / rocks / fish / deposits / tiles)
@@ -60,7 +61,7 @@ docs/screenshots/            README screenshots
 | Scene layers (ground / terrain surface / grid lines / props / weather) | `render/hexGridScene.ts`, `render/scene*.ts` |
 | Trees / rocks / terrain geometry | `models/nature/`, `models/terrain/`, `models/kit/` |
 | 羊圈与羊群（选址 / 围栏 / 羊的造型与走位） | `core/hex/sheepPen.ts`, `core/hex/grandLand.ts`, `models/nature/sheepPenModel.ts`, `models/villager/sheepModel.ts`, `render/sceneSheepPen.ts`, `render/sheepHerd.ts` |
-| 村民与派工采集（人 / 任务 / 结算） | `core/villagers.ts`, `core/gather.ts`, `game/driver.ts`, `pages/home/VillagerCard.tsx` |
+| 村民与派工采集（人 / 任务 / 自动选格 / 结算） | `core/villagers.ts`, `core/gather.ts`, `game/driver.ts`, `pages/home/VillagerCard.tsx`, `pages/home/VillagerModal.tsx` |
 | 村民素材与动作（造型 / 行头 / 工具 / 关节动作 / 走位） | `models/villager/`（villagerModel / Style / Recipe / Tool）, `render/villagerMount.ts`, `render/villagerWalker.ts`, `render/sceneVillagers.ts` |
 | 营地住处（帐篷 / 木栏 / 篝火摆件、门口 / 作息 / 闲逛） | `models/nature/campModel.ts`, `models/parts/tent*.ts`, `core/villagers.ts`（`villagersOutAt` / `homeSpots`）, `game/driver.ts` |
 | 地图外的云海（边界云雾遮挡） | `render/sceneClouds.ts`（摆位 / 密度 / 尺寸分档）、`models/nature/cloudModel.ts`（云团几何） |

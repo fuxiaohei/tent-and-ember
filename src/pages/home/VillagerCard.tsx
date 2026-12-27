@@ -1,33 +1,34 @@
 /**
- * 顶部居中 HUD 的村民卡：短名 + 状态（闲 / 在哪格采某样），派工后状态跟着变。
+ * 顶部居中 HUD 的村民卡：在岗 / 空闲汇总一行，点开人物 modal 看每人。
  */
-import { For } from 'solid-js'
 import type { VillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
 
 interface VillagerCardProps {
-  /** 村民现状：名字 + 在干嘛 */
+  /** 村民现状：算汇总 */
   readonly villagers: readonly VillagerView[]
+  /** 点开人物 modal */
+  readonly onOpen: () => void
 }
 
 export function VillagerCard(props: VillagerCardProps) {
+  /** 有派工就算在岗（路上 / 夜里休息都算） */
+  const working = (): number =>
+    props.villagers.filter((villager) => villager.resource !== null).length
   return (
-    <div class="home_hub-card home_villagercard" role="group" aria-label={strings.villagers.label}>
-      <For each={props.villagers}>
-        {(villager) => (
-          <div class="home_villagercard-row">
-            <span class="home_villagercard-name">{villager.name}</span>
-            <span class="home_villagercard-status">
-              {villager.target === null || villager.resource === null
-                ? strings.villagers.idle
-                : strings.villagers.working(
-                    strings.resources.name[villager.resource],
-                    strings.villagers.at(villager.target.col, villager.target.row),
-                  )}
-            </span>
-          </div>
+    <button
+      type="button"
+      class="home_hub-card home_villagercard"
+      title={strings.villagers.label}
+      onClick={props.onOpen}
+    >
+      <span class="home_villagercard-summary">
+        {strings.villagers.summary(
+          props.villagers.length,
+          working(),
+          props.villagers.length - working(),
         )}
-      </For>
-    </div>
+      </span>
+    </button>
   )
 }

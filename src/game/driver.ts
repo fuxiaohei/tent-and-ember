@@ -32,7 +32,7 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import { stepSnowLevel, type SnowCoverStamp } from '@src/game/core/snowCover'
 import { addStock, type GatherResource, type ResourceStock } from '@src/game/core/resources'
 import {
-  dispatchGather,
+  assignWork as assignGatherWork,
   gatherResourceAt,
   recallGather,
   settleGather,
@@ -84,6 +84,10 @@ export interface TileWork {
 export interface VillagerView {
   readonly id: number
   readonly name: string
+  /** 住处那一格 */
+  readonly home: TileCoord
+  /** 这一刻在不在外面（作息） */
+  readonly out: boolean
   /** 干活的格；`null` = 闲 */
   readonly target: TileCoord | null
   readonly resource: GatherResource | null
@@ -158,10 +162,10 @@ export interface LiteDriver {
   setTerrainSurface(enabled: boolean): void
   /** 贴边滚屏：指针贴近画布四边时镜头逐帧自动平移；缺省关 */
   setEdgePan(enabled: boolean): void
-  /** 场景点选一格；同一格再点收起 */
+  /** 场景点选一格：这格有人在干活就顺手召回；同一格再点收起 */
   select(coord: TileCoord | null): void
-  /** 派工：挑一个闲人去采这一格；矿点 / 有工人的格 / 没闲人当没点 */
-  dispatch(coord: TileCoord): void
+  /** 派工作：按工种自动就近选格；没格可派（都占着 / 采完了）交回 false */
+  assignWork(villagerId: number, work: GatherResource): boolean
   /** 召回这个人：格上的进度留着，已入库的点数不回滚 */
   recall(villagerId: number): void
   /** 镜头平滑挪到这一格中心 */
@@ -328,10 +332,11 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   const driver: LiteDriver = {
     view(): LiteView {
       const calendar = calendarAt(seconds)
+      const clock = clockAt(seconds)
       return {
         name,
         seconds,
-        clock: clockAt(seconds),
+        clock,
         calendar,
         weather,
         speed,
@@ -342,6 +347,8 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
           return {
             id: villager.id,
             name: villager.name,
+            home: villager.home,
+            out: villagersOutAt(clock.hours),
             target: task?.target ?? null,
             resource: task?.resource ?? null,
           }
@@ -455,18 +462,38 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       emitState(true)
     },
     select(coord: TileCoord | null): void {
-      const picked =
-        coord === null || sameCoord(selected, coord) ? null : tileSelectionOf(coord)
+      if (coord === null) {
+        selected = null
+        scene?.setSelected(null)
+        emitState(true)
+        return
+      }
+      // 点在干活的格 = 召回（人放掉、进度留格），卡照常弹出来看读数
+      const working = taskAt(tasks, coord)
+      if (working !== undefined && working.villagerId !== null) {
+        tasks = recallGather(tasks, working.villagerId)
+        scene?.setVillagers(villagerPoses())
+      } else if (sameCoord(selected, coord)) {
+        selected = null
+        scene?.setSelected(null)
+        emitState(true)
+        return
+      }
+      // 雾里 / 界外的格选不中：卡收起
+      const picked = tileSelectionOf(coord)
       selected = picked?.coord ?? null
       scene?.setSelected(selected)
       emitState(true)
     },
-    dispatch(coord: TileCoord): void {
-      const next = dispatchGather(villagers, tasks, world(), coord, seconds)
-      if (next === null) return
-      tasks = next
-      scene?.setVillagers(villagerPoses())
-      emitState(true)
+    assignWork(villagerId: number, work: GatherResource): boolean {
+      const next = assignGatherWork(villagers, tasks, world(), villagerId, work, tier, seconds)
+      if (next === null) return false
+      if (next !== tasks) {
+        tasks = next
+        scene?.setVillagers(villagerPoses())
+        emitState(true)
+      }
+      return true
     },
     recall(villagerId: number): void {
       const next = recallGather(tasks, villagerId)

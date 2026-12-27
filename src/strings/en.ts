@@ -129,22 +129,40 @@ export const en = {
     },
   },
 
-  /** 村民卡与地块卡的派工按钮 */
+  /** 村民卡汇总、人物 modal */
   villagers: {
     /** 整条的读屏名 */
     label: 'Villagers',
-    /** 状态：闲着 */
-    idle: 'Idle',
-    /** 状态：在某格采某样，如 "Wood at 12,5" */
-    working: (resource: string, at: string) => `${resource} at ${at}`,
+    /** 汇总一行，如 "4 villagers · 2 working · 2 idle" */
+    summary: (total: number, working: number, idle: number) =>
+      `${total} villagers · ${working} working · ${idle} idle`,
+    columns: {
+      name: 'Name',
+      home: 'Home',
+      status: 'Status',
+      actions: 'Actions',
+    },
+    homeName: 'Basecamp',
+    /** 状态：在某格干某工作，如 "Fishing at 12,5" */
+    statusWorking: (work: string, at: string) => `${work} at ${at}`,
+    statusWandering: 'Wandering',
+    statusResting: 'Resting',
     /** 坐标，如 "12,5" */
     at: (col: number, row: number) => `${col},${row}`,
-    /** 派工：把一个闲人派到这一格采集 */
-    dispatch: 'Dispatch',
-    /** 召回：让这一格的工人收工回来 */
+    /** 召回：人回住所闲逛，格上的进度留着 */
     recall: 'Recall',
-    /** 没闲人时派工按钮的 tooltip / 读屏名 */
-    busy: 'No idle villager',
+    close: 'Close',
+    /** 派不出去的提示 */
+    noWork: (work: string) => `No spots nearby for ${work}`,
+  },
+
+  /** 工作名：跟采集资源一一对应 */
+  works: {
+    name: {
+      wood: 'Woodcutting',
+      stone: 'Quarrying',
+      fish: 'Fishing',
+    },
   },
 
   /** 地块信息卡：坐标 + 地形 / 地面元素 / 资源读数 */

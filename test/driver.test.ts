@@ -6,9 +6,8 @@ import {
   SNOW_MAX,
 } from '@src/game/core/balance'
 import { decodeLocalKey } from '@src/game/core/hex/coords'
-import { MAX_FRAME, inTier, ringCells, tierCells } from '@src/game/core/hex/expand'
+import { MAX_FRAME, inTier, ringCells } from '@src/game/core/hex/expand'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
-import { isForestElement, isStoneElement } from '@src/game/core/hex/tiles'
 import { kindsTable, resourceStockOf } from '@src/game/core/resources'
 import { createLiteDriver, type LiteEvent } from '@src/game/driver'
 
@@ -20,20 +19,6 @@ function landCellOf(tier: number, seed: number) {
     if (land.grid.inside.has(key)) return coord
   }
   throw new Error(`ring ${tier} has no land cell`)
-}
-
-/** 起始窗里第一格带树林 / 石堆的地 */
-function elementCellOf(seed: number, element: 'forest' | 'stone') {
-  const land = buildGrandLand({ seed })
-  for (const key of tierCells(0)) {
-    const coord = decodeLocalKey(MAX_FRAME, key)
-    const tile = land.tiles.get(coord)
-    if (tile === undefined || !tile.inside) continue
-    const hit =
-      element === 'forest' ? isForestElement(tile.element) : isStoneElement(tile.element)
-    if (hit) return coord
-  }
-  throw new Error(`tier 0 has no ${element} cell`)
 }
 
 /** 一游戏小时折多少现实秒（1×） */
@@ -208,22 +193,21 @@ describe('lite 驱动', () => {
     }).toEqual({ ground: true, stockWood: DEFAULT_STOCK.wood })
   })
 
-  it('派工入库：有人接单、木头随时间进库存、选中格看到工人', () => {
+  it('派工作入库：按工种自动选格，木头随时间进库存', () => {
     const { driver } = driverOf()
-    const cell = elementCellOf(7, 'forest')
-    driver.dispatch(cell)
-    expect(driver.view().villagers[0]).toMatchObject({ target: cell })
+    expect(driver.assignWork(0, 'wood')).toBe(true)
+    expect({
+      resource: driver.view().villagers[0]!.resource,
+      hasTarget: driver.view().villagers[0]!.target !== null,
+    }).toEqual({ resource: 'wood', hasTarget: true })
     const before = driver.view().stock.wood
     driver.step(3 * REAL_SECONDS_PER_GAME_HOUR)
     expect(driver.view().stock.wood).toBeGreaterThan(before)
-    driver.select(cell)
-    expect(driver.view().tile?.work?.worker?.name).toBeTruthy()
   })
 
   it('夜里变慢：同一格白天 1 游戏小时的入库量是夜里的 6 倍', () => {
     const { driver } = driverOf()
-    const cell = elementCellOf(7, 'stone')
-    driver.dispatch(cell)
+    expect(driver.assignWork(0, 'stone')).toBe(true)
     const dayStart = driver.view().stock.stone
     driver.step(REAL_SECONDS_PER_GAME_HOUR)
     const dayGain = driver.view().stock.stone - dayStart
@@ -237,8 +221,7 @@ describe('lite 驱动', () => {
 
   it('暂停不入账；召回放人后不再产、任务的进度留着', () => {
     const { driver } = driverOf()
-    const cell = elementCellOf(7, 'forest')
-    driver.dispatch(cell)
+    expect(driver.assignWork(0, 'wood')).toBe(true)
     driver.setSpeed(0)
     const before = driver.view().stock.wood
     driver.step(10)
@@ -248,5 +231,25 @@ describe('lite 驱动', () => {
     expect(driver.view().villagers[0]!.target).toBeNull()
     driver.step(2 * REAL_SECONDS_PER_GAME_HOUR)
     expect(driver.view().stock.wood).toBe(before)
+  })
+
+  it('点在干活的格 = 召回：人放掉、卡照常弹、再派落回同一格接着采', () => {
+    const { driver } = driverOf()
+    expect(driver.assignWork(0, 'wood')).toBe(true)
+    const target = driver.view().villagers[0]!.target!
+    driver.step(REAL_SECONDS_PER_GAME_HOUR)
+    driver.select(target)
+    const recalled = driver.view()
+    expect({
+      worker: recalled.villagers[0]!.target,
+      card: recalled.tile?.coord,
+      onTile: recalled.tile?.work?.worker,
+    }).toEqual({ worker: null, card: target, onTile: null })
+    // 进度留格：卡开着再派同一工种，落回同一格，卡上工人读数跟着走
+    expect(driver.assignWork(0, 'wood')).toBe(true)
+    expect({
+      target: driver.view().villagers[0]!.target,
+      worker: driver.view().tile?.work?.worker?.name,
+    }).toEqual({ target, worker: expect.any(String) })
   })
 })

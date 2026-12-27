@@ -36,12 +36,6 @@ function ResourceItem(props: {
 interface TileInfoCardProps extends TileSelection {
   /** 镜头挪到这一格 */
   readonly onCenter: () => void
-  /** 有闲人可派 */
-  readonly canDispatch: boolean
-  /** 派一个闲人来采这一格 */
-  readonly onDispatch: () => void
-  /** 召回这一格的工人 */
-  readonly onRecall: (villagerId: number) => void
 }
 
 export function TileInfoCard(props: TileInfoCardProps) {
@@ -104,37 +98,13 @@ export function TileInfoCard(props: TileInfoCardProps) {
           </span>
         </div>
       </Show>
-      {/* 可派工的格多一行：谁在这格干活 / 派工按钮 */}
+      {/* 可采的格多一行：采什么、谁在这格干活 */}
       <Show when={props.work}>
         {(work) => (
           <div class="home_tile-row home_tile-work">
             <span class="home_tile-key">{strings.resources.name[work().resource]}</span>
-            <Show
-              when={work().worker}
-              fallback={
-                <button
-                  type="button"
-                  class="home_tile-cta home_tile-cta-inline"
-                  disabled={!props.canDispatch}
-                  title={props.canDispatch ? strings.villagers.dispatch : strings.villagers.busy}
-                  onClick={props.onDispatch}
-                >
-                  {strings.villagers.dispatch}
-                </button>
-              }
-            >
-              {(worker) => (
-                <span class="home_tile-values">
-                  <span class="home_tile-value">{worker().name}</span>
-                  <button
-                    type="button"
-                    class="home_tile-cta home_tile-cta-inline"
-                    onClick={() => props.onRecall(worker().id)}
-                  >
-                    {strings.villagers.recall}
-                  </button>
-                </span>
-              )}
+            <Show when={work().worker}>
+              {(worker) => <span class="home_tile-value">{worker().name}</span>}
             </Show>
           </div>
         )}
