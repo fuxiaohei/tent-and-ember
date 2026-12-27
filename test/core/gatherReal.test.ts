@@ -17,7 +17,7 @@ import type { GatherTask } from '@src/game/core/villagers'
 describe('真图上的按棵掉', () => {
   it('分步结算：掉一棵的量只掉一棵，刚过界不连环', () => {
     const land = buildGrandLand({ seed: 7 })
-    const world: GatherWorld = { tiles: land.tiles, props: land.props, fish: land.fish }
+    const world: GatherWorld = { tiles: land.tiles, props: land.props, fish: land.fish, frozen: false }
     let coord: TileCoord | null = null
     for (const key of tierCells(0)) {
       const cell = decodeLocalKey(MAX_FRAME, key)

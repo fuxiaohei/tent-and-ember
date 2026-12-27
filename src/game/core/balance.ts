@@ -213,6 +213,26 @@ export const VILLAGER_CARRY_POINTS = 20
 /** 走一格多少游戏秒（首版占位）：搬运 / 上工的路程按格数计时 */
 export const TRAVEL_GAME_SECONDS_PER_TILE = 1000
 
+// —— 吃饭烧柴 ——
+
+/** 每人每天吃多少点鱼（首版占位，按实测调） */
+export const VILLAGER_MEAL_FISH = 8
+
+/** 每人每天烧多少点木（首版占位，按实测调） */
+export const VILLAGER_FUEL_WOOD = 4
+
+/** 冬天柴耗倍率 */
+export const WINTER_FUEL_MULTIPLIER = 2
+
+/** 每天吃饭烧柴的结算钟点：出工前 */
+export const MEAL_SETTLE_HOUR = 6
+
+/** 心情缺额（0~1）打掉的采集份额（首版占位，按实测调） */
+export const WORK_RATE_PER_MISS = 0.3
+
+/** 雪天采集倍率 */
+export const SNOW_WORK_RATE = 0.7
+
 // —— 积雪覆盖 ——
 
 /** 下雪时每游戏小时的积雪速度（盖雪件数占总数的比例） */

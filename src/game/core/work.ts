@@ -4,6 +4,7 @@
  *
  * 账分两本：格上的 `taken` 在采的时候推进（砍倒 ≠ 入库），库存在「到家放下」
  * 那一刻才加。走路按格数计时（游戏秒），画面走路跟随 —— 账与画面分开。
+ * 湖面结冰的鱼任务自动放人留进度挂回家，开春回格续采。
  * 全是纯函数，循环状态在 `WorkerState`。
  */
 import {
@@ -181,7 +182,7 @@ export function recallWork(
 /**
  * 推进一段游戏秒：逐人结清这一段里的每个转折 ——
  * 采满→回家放下→回格→再采满、采完换格、下班带货回家、天亮出门。
- * 库存在「到家放下」那一刻才加。
+ * 库存在「到家放下」那一刻才加。`rateOf` 按人给采集速率（需求 × 天气）。
  */
 export function stepWork(
   villagers: readonly Villager[],
@@ -191,16 +192,33 @@ export function stepWork(
   from: number,
   to: number,
   tier: number,
-  rate = 1,
+  rateOf: (villagerId: number) => number = () => 1,
 ): WorkStepped {
   let nextTasks = tasks
   let nextWorld = world
   let stock: ResourceStock = EMPTY_RESOURCES
 
   const stepOne = (villager: Villager, start: WorkerState): WorkerState => {
+    const rate = rateOf(villager.id)
     let w = start
     let t = from
     for (let guard = 0; guard < 512 && t < to; guard++) {
+      // 冻结打断：冰面的鱼任务 = 自动召回（留进度、带货回家），工种留着，开春回格续采
+      const frozenFish = taskOf(nextTasks, villager.id)
+      if (
+        (w.phase === 'work' || w.phase === 'commute') &&
+        frozenFish !== undefined &&
+        frozenFish.resource === 'fish' &&
+        nextWorld.frozen
+      ) {
+        nextTasks = recallGather(nextTasks, villager.id)
+        w = {
+          ...w,
+          phase: 'haul',
+          legLeft: travelSeconds(frozenFish.target, villager.home, nextWorld.tiles),
+        }
+        continue
+      }
       if (w.phase === 'work') {
         const task = taskOf(nextTasks, villager.id)
         if (task === undefined) {
@@ -306,6 +324,11 @@ export function stepWork(
       if (w.work === null) {
         t = to
         continue
+      }
+      // 冻结里挂着的人把冰面的鱼任务放掉（留进度），开春自动回格续采
+      const resting = taskOf(nextTasks, villager.id)
+      if (resting !== undefined && resting.resource === 'fish' && nextWorld.frozen) {
+        nextTasks = recallGather(nextTasks, villager.id)
       }
       if (!workAt(t)) {
         const start = workStartAfter(t)

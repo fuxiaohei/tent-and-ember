@@ -138,6 +138,26 @@ describe('自动选格', () => {
   })
 })
 
+describe('湖面结冰', () => {
+  /** home (0,0)：木 2 格、鱼 3 格 */
+  const infos: Record<string, TileInfo> = {
+    '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+    '3,0': { inside: true, terrain: 'lake' },
+  }
+  const props = { trees: [tree(2, 0, 60)] }
+  const fish = { '3,0': { cap: 80, current: 80 } }
+
+  it('冻结的鱼格交回 null、不进候选；树石照采、化了照旧', () => {
+    const frozen = worldOf(infos, props, fish, true)
+    expect({
+      fish: gatherResourceAt(frozen, { col: 3, row: 0 }),
+      wood: gatherResourceAt(frozen, { col: 2, row: 0 }),
+      picked: pickWorkTile(frozen, [], 'fish', camp, MAX_TIER),
+      thawed: gatherResourceAt(worldOf(infos, props, fish), { col: 3, row: 0 }),
+    }).toEqual({ fish: null, wood: 'wood', picked: null, thawed: 'fish' })
+  })
+})
+
 describe('格上账：砍倒 ≠ 入库', () => {
   const infos: Record<string, TileInfo> = {
     '2,2': { inside: true, terrain: 'forest', element: 'dense-forest' },

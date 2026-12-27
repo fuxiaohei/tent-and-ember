@@ -245,6 +245,66 @@ describe('工种循环', () => {
     expect(worker.carry).toBeCloseTo(2000 / 600, 10)
     expect(worker.phase).toBe('work')
   })
+
+  it('rateOf 按人生效：同一个 id 的速率只管自己，缺粮的人采得慢', () => {
+    const out = walk(camp, { col: 2, row: 0 }, world)
+    const slow = setWork(crew, idle, [], world, 0, 'wood', MAX_TIER)!
+    const slowed = stepWork(
+      crew,
+      slow.workers,
+      slow.tasks,
+      world,
+      at(1, 8),
+      at(1, 8) + out + 6000,
+      MAX_TIER,
+      (villagerId) => (villagerId === 0 ? 0.5 : 1),
+    )
+    const full = setWork(crew, idle, [], world, 0, 'wood', MAX_TIER)!
+    const plain = stepWork(crew, full.workers, full.tasks, world, at(1, 8), at(1, 8) + out + 6000, MAX_TIER)
+    expect({
+      slow: workerOf(slowed).carry,
+      full: workerOf(plain).carry,
+    }).toEqual({ slow: 5, full: 10 })
+  })
+
+  it('冻结打断：冰面放人留进度带货回家挂着，开春回格续采', () => {
+    const pond = worldOf(
+      { '4,0': { inside: true, terrain: 'lake' } },
+      {},
+      { '4,0': { cap: 80, current: 80 } },
+    )
+    const change = setWork(crew, idle, [], pond, 0, 'fish', MAX_TIER)!
+    const out = walk(camp, { col: 4, row: 0 }, pond)
+    // 出工 + 钓 3600 秒（5 条）
+    let stepped = stepWork(crew, change.workers, change.tasks, pond, at(1, 8), at(1, 8) + out + 3600, MAX_TIER)
+    expect(workerOf(stepped)).toMatchObject({ phase: 'work', carry: 5 })
+    // 湖冻上了：放人留进度、带货回家（工种留着）
+    const frozen = { ...stepped.world, frozen: true }
+    stepped = stepWork(crew, stepped.workers, stepped.tasks, frozen, at(1, 8) + out + 3600, at(1, 8) + out + 3601, MAX_TIER)
+    expect(stepped.tasks.find((task) => task.resource === 'fish')).toMatchObject({
+      villagerId: null,
+      taken: 5,
+    })
+    // 走回家放下 5 条鱼：人挂着等开春
+    stepped = stepWork(crew, stepped.workers, stepped.tasks, frozen, at(1, 8) + out + 3601, at(1, 8) + 2 * out + 3601, MAX_TIER)
+    expect({
+      worker: workerOf(stepped),
+      stock: stepped.stock.fish,
+    }).toMatchObject({
+      worker: { work: 'fish', phase: 'off', carry: 0 },
+      stock: 5,
+    })
+    // 冰化了：自动回格，taken 接着走
+    const thawed = { ...stepped.world, frozen: false }
+    stepped = stepWork(crew, stepped.workers, stepped.tasks, thawed, at(1, 8) + 2 * out + 3601, at(1, 8) + 2 * out + 3601 + out, MAX_TIER)
+    expect({
+      worker: workerOf(stepped),
+      task: taskOf(stepped.tasks, 0),
+    }).toMatchObject({
+      worker: { phase: 'work', carry: 0 },
+      task: { villagerId: 0, target: { col: 4, row: 0 }, taken: 5 },
+    })
+  })
 })
 
 describe('派工与换工', () => {

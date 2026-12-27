@@ -37,11 +37,13 @@ import {
 } from '@src/game/core/resources'
 import { taskAt, type GatherTask } from '@src/game/core/villagers'
 
-/** 采集能碰到的那份世界：格子表、树石、鱼 */
+/** 采集能碰到的那份世界：格子表、树石、鱼、湖面冻没冻 */
 export interface GatherWorld {
   readonly tiles: TileMap
   readonly props: MapProps
   readonly fish: ReadonlyMap<string, FishStock>
+  /** 冬天湖面结冰：鱼格不可采 */
+  readonly frozen: boolean
 }
 
 /** 这一格的鱼现值：没这一格就是 0 */
@@ -61,7 +63,7 @@ export function tileAmountOf(
 }
 
 /**
- * 这一格能派工采什么：树 → 木、石堆 → 石、水格有鱼 → 鱼；
+ * 这一格能派工采什么：树 → 木、石堆 → 石、水格有鱼且湖面没冻 → 鱼；
  * 矿点（黏土 / 铁）与采空的格交回 `null`。
  */
 export function gatherResourceAt(world: GatherWorld, coord: TileCoord): GatherResource | null {
@@ -69,7 +71,7 @@ export function gatherResourceAt(world: GatherWorld, coord: TileCoord): GatherRe
   if (tile === undefined || !tile.inside) return null
   if (isForestElement(tile.element)) return tileWoodOf(world.props, coord) > 0 ? 'wood' : null
   if (isStoneElement(tile.element)) return tileStoneOf(world.props, coord) > 0 ? 'stone' : null
-  if (isWaterTerrain(tile.terrain)) return fishOf(world, coord) > 0 ? 'fish' : null
+  if (isWaterTerrain(tile.terrain)) return !world.frozen && fishOf(world, coord) > 0 ? 'fish' : null
   return null
 }
 

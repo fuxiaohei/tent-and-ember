@@ -98,6 +98,13 @@ export function VillagerModal(props: VillagerModalProps) {
     props.onCenter(villager)
   }
 
+  /** 两条因子的图标文案：齐 = 吃饱 / 烤火，缺 = 挨饿 / 受冻 */
+  const needLabel = (villager: VillagerView, key: 'fed' | 'warm'): string => {
+    const words = strings.villagers.needs
+    if (key === 'fed') return villager.fed >= 1 ? words.fed : words.hungry
+    return villager.warm >= 1 ? words.warm : words.cold
+  }
+
   return (
     <div class="home_modal" role="dialog" aria-modal="true" aria-label={strings.villagers.label}>
       <div class="home_modal-backdrop" onClick={props.onClose} />
@@ -225,6 +232,26 @@ export function VillagerModal(props: VillagerModalProps) {
                   aria-hidden="true"
                 />
                 {statusOf(villager())}
+                <span class="home_modal-needs">
+                  <span
+                    class="home_modal-need"
+                    classList={{ 'home_modal-need-off': villager().fed < 1 }}
+                    role="img"
+                    title={needLabel(villager(), 'fed')}
+                    aria-label={needLabel(villager(), 'fed')}
+                  >
+                    <ResourceIcon kind="fish" size={15} />
+                  </span>
+                  <span
+                    class="home_modal-need"
+                    classList={{ 'home_modal-need-off': villager().warm < 1 }}
+                    role="img"
+                    title={needLabel(villager(), 'warm')}
+                    aria-label={needLabel(villager(), 'warm')}
+                  >
+                    <ResourceIcon kind="wood" size={15} />
+                  </span>
+                </span>
               </span>
               <span class="home_modal-carry">
                 {strings.villagers.carry(Math.floor(villager().carry), VILLAGER_CARRY_POINTS)}

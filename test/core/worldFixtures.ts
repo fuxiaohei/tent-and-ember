@@ -66,10 +66,12 @@ export function worldOf(
   infos: Record<string, TileInfo>,
   props: Partial<MapProps> = {},
   fish: Record<string, FishStock> = {},
+  frozen = false,
 ): GatherWorld {
   return {
     tiles: tilesOf(infos),
     props: { trees: [], rocks: [], deposits: [], ...props },
     fish: new Map(Object.entries(fish)),
+    frozen,
   }
 }

@@ -130,6 +130,13 @@ export const zhCN = {
     statusResting: '休息中',
     /** 随身货，如 "12/20" */
     carry: (value: number, cap: number) => `${value}/${cap}`,
+    /** 两条心情因子的图标文案：齐 = 吃饱 / 烤火，缺 = 挨饿 / 受冻 */
+    needs: {
+      fed: '吃饱',
+      hungry: '挨饿',
+      warm: '烤火',
+      cold: '受冻',
+    },
     /** 坐标，如 "12,5" */
     at: (col: number, row: number) => `${col},${row}`,
     /** 召回：人回住所闲逛，格上的进度留着 */

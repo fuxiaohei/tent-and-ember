@@ -5,6 +5,9 @@ import {
   GAME_SECONDS_PER_REAL_SECOND,
   SNOW_MAX,
   VILLAGER_CARRY_POINTS,
+  VILLAGER_FUEL_WOOD,
+  VILLAGER_MEAL_FISH,
+  WINTER_FUEL_MULTIPLIER,
 } from '@src/game/core/balance'
 import { decodeLocalKey } from '@src/game/core/hex/coords'
 import { MAX_FRAME, inTier, ringCells } from '@src/game/core/hex/expand'
@@ -257,5 +260,52 @@ describe('lite 驱动', () => {
       target: driver.view().villagers[0]!.target,
       worker: driver.view().tile?.work?.worker?.name,
     }).toEqual({ target, worker: expect.any(String) })
+  })
+
+  it('06:00 结账扣粮柴：按人头扣，断了记到人（fed 跟着掉）', () => {
+    const driver = createLiteDriver({ seed: 7, stock: { ...DEFAULT_STOCK, fish: 40, wood: 1000 } })
+    // D1 8:00 → D2 6:00：一天的粮柴（4 人 = 32 鱼 16 木）
+    driver.step(REAL_SECONDS_PER_GAME_HOUR * 22)
+    expect({
+      fish: driver.view().stock.fish,
+      wood: driver.view().stock.wood,
+      fed: driver.view().villagers.map((villager) => villager.fed),
+    }).toEqual({
+      fish: 40 - 4 * VILLAGER_MEAL_FISH,
+      wood: 1000 - 4 * VILLAGER_FUEL_WOOD,
+      fed: [1, 1, 1, 1],
+    })
+    // D3 6:00：只剩 8 条鱼 —— 排头的吃饱，其余挨饿；柴还够人人烤火
+    driver.step(REAL_SECONDS_PER_GAME_HOUR * 24)
+    const view = driver.view()
+    expect({
+      fish: view.stock.fish,
+      fed: view.villagers.filter((villager) => villager.fed === 1).length,
+      hungry: view.villagers.filter((villager) => villager.fed === 0).length,
+      warm: view.villagers.map((villager) => villager.warm),
+    }).toEqual({ fish: 0, fed: 1, hungry: 3, warm: [1, 1, 1, 1] })
+  })
+
+  it('跨天补结算与冬天柴翻倍：一段里跨几个早上补几次账', () => {
+    const driver = createLiteDriver({ seed: 7, stock: { ...DEFAULT_STOCK, fish: 1000, wood: 1000 } })
+    // D1 8:00 → D4 8:00：跨 D2 / D3 / D4 三个早上
+    driver.step((3 * DAY_GAME_SECONDS) / GAME_SECONDS_PER_REAL_SECOND)
+    expect({
+      fish: driver.view().stock.fish,
+      wood: driver.view().stock.wood,
+    }).toEqual({
+      fish: 1000 - 3 * 4 * VILLAGER_MEAL_FISH,
+      wood: 1000 - 3 * 4 * VILLAGER_FUEL_WOOD,
+    })
+    // 冬天 D1 8:00 → D2 6:00：一结账柴翻倍（跳季不补旧账）
+    driver.setSeason('winter')
+    driver.step(REAL_SECONDS_PER_GAME_HOUR * 22)
+    expect({
+      fish: driver.view().stock.fish,
+      wood: driver.view().stock.wood,
+    }).toEqual({
+      fish: 1000 - 3 * 4 * VILLAGER_MEAL_FISH - 4 * VILLAGER_MEAL_FISH,
+      wood: 1000 - 3 * 4 * VILLAGER_FUEL_WOOD - 4 * VILLAGER_FUEL_WOOD * WINTER_FUEL_MULTIPLIER,
+    })
   })
 })

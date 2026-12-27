@@ -7,6 +7,7 @@ import {
   DEFAULT_MAP_SEED,
   DEFAULT_STOCK,
   DEFAULT_TERRAIN,
+  MEAL_SETTLE_HOUR,
   START_GAME_SECONDS,
   type TerrainKind,
 } from '@src/game/core/balance'
@@ -16,8 +17,9 @@ import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { isFrozenTile, type SeasonKind } from '@src/game/core/season'
+import { isFrozenSeason, isFrozenTile, type SeasonKind } from '@src/game/core/season'
 import { mapNameOf } from '@src/game/core/mapName'
+import { settleNeeds, workRateOf, type NeedsMiss } from '@src/game/core/needs'
 import {
   advanceGameSeconds,
   calendarAt,
@@ -106,6 +108,9 @@ export interface VillagerView {
   /** 干活的格；`null` = 没格（闲 / 挂着 / 在路上） */
   readonly target: TileCoord | null
   readonly resource: GatherResource | null
+  /** 吃饱 / 烤火两条覆盖度（0~1）：最近一次结算吃到 / 烧到的比例 */
+  readonly fed: number
+  readonly warm: number
 }
 
 /** 页面读得到的一份现状：时刻 / 日历 / 天气 / 雪量 / 库存 / 镜头 / 开关 / 选中格 */
@@ -206,7 +211,8 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let weather: Weather = DEFAULT_WEATHER
   /** 雪量：下雪天逐游戏小时积，其余天气化（`core/snowCover.ts`） */
   let snowLevel = 0
-  let snowHour = Math.floor(seconds / 3600)
+  /** 上一次整点补步（雪量 / 吃饭烧柴结算）走到的整点 */
+  let worldHour = Math.floor(seconds / 3600)
   let tier = 0
   let zoom = 1
   /** 镜头拖拽行为：平移 / 旋转 */
@@ -223,6 +229,12 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   const villagers: readonly Villager[] = villagersAt(land.camp, seed)
   let tasks: readonly GatherTask[] = []
   let workers: readonly WorkerState[] = idleWorkers(villagers)
+  /** 每人最近一次吃饭烧柴结算的缺额：吃饱 / 烤火各撑一份采集速率 */
+  let needs: readonly NeedsMiss[] = villagers.map((villager) => ({
+    villagerId: villager.id,
+    unfed: 0,
+    cold: 0,
+  }))
   /** 三个表现开关：场景没起来时先存着，就绪后照现值落到场景 */
   let dayNightOn = true
   let terrainSurfaceOn = true
@@ -241,7 +253,16 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     level: snowLevel,
   })
 
-  const world = (): GatherWorld => ({ tiles, props, fish })
+  const world = (): GatherWorld => ({
+    tiles,
+    props,
+    fish,
+    frozen: isFrozenSeason(calendarAt(seconds).season),
+  })
+
+  /** 这个人最近一次结算的缺额：没记过算全齐 */
+  const missOf = (villagerId: number): NeedsMiss =>
+    needs.find((miss) => miss.villagerId === villagerId) ?? { villagerId, unfed: 0, cold: 0 }
 
   /** 场景里的小人快照：每人一份现状 */
   const villagerPoses = (): VillagerPose[] =>
@@ -281,7 +302,8 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     const calendar = calendarAt(seconds)
     const clock = clockAt(seconds)
     const crew = workers.map((worker) => `${worker.phase}${Math.floor(worker.carry)}`).join('/')
-    const key = `${calendar.season}:${calendar.day}:${calendar.year}:${clock.hours}:${clock.minutes}:${weather}:${snowLevel}:${Object.values(stock).join('/')}|${crew}`
+    const fed = needs.map((miss) => `${miss.unfed}/${miss.cold}`).join(',')
+    const key = `${calendar.season}:${calendar.day}:${calendar.year}:${clock.hours}:${clock.minutes}:${weather}:${snowLevel}:${Object.values(stock).join('/')}|${crew}|${fed}`
     if (!force && key === stateKey) return
     stateKey = key
     emit({ type: 'state-changed' })
@@ -291,13 +313,15 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     if (!inTier(tier, coord.col, coord.row)) return null
     const info = tiles.get(coord)
     if (info === undefined || !info.inside) return null
+    const frozen = isFrozenTile(info.terrain, calendarAt(seconds).season)
     const task = taskAt(tasks, coord)
-    const resource = task?.resource ?? gatherResourceAt(world(), coord)
+    // 冰面渔场收工：不给派工读数（进度留格，开春再显示）
+    const resource = frozen ? null : (task?.resource ?? gatherResourceAt(world(), coord))
     return {
       coord,
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
-      frozen: isFrozenTile(info.terrain, calendarAt(seconds).season),
+      frozen,
       resources: tileResourcesOf(props, fish, coord),
       ...(resource === null || resource === undefined
         ? {}
@@ -319,7 +343,16 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   /** 工种循环：世界秒推完、表现派生之前把采 / 搬 / 放 / 走的转折逐个结清 */
   const advanceWork = (from: number): void => {
     const beforeProps = props
-    const stepped = stepWork(villagers, workers, tasks, world(), from, seconds, tier)
+    const stepped = stepWork(
+      villagers,
+      workers,
+      tasks,
+      world(),
+      from,
+      seconds,
+      tier,
+      (villagerId) => workRateOf(missOf(villagerId), weather),
+    )
     workers = stepped.workers
     tasks = stepped.tasks
     tiles = stepped.world.tiles
@@ -329,6 +362,19 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     if (stepped.stock !== EMPTY_RESOURCES) stock = addStock(stock, stepped.stock)
     if (props !== beforeProps) scene?.setProps(props)
     syncVillagers()
+  }
+
+  /** 吃早饭结账：按人头扣粮柴（冬天柴翻倍），缺了记到人 */
+  const settleMeals = (hourIndex: number): void => {
+    const settled = settleNeeds(
+      stock,
+      villagers.map((villager) => villager.id),
+      isFrozenSeason(calendarAt(hourIndex * 3600).season),
+      Math.floor(hourIndex / 24),
+      seed,
+    )
+    stock = settled.stock
+    needs = settled.misses
   }
 
   /** 上一次的出门 / 在家：翻转时要推一次快照（人进出帐篷） */
@@ -344,12 +390,13 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       outAt = out
       syncVillagers()
     }
-    // 雪量按游戏整点步进：跨了几个整点就补几步
+    // 整点补步：雪量逐小时走；跨过结算钟点就补结一次吃饭烧柴
     const hour = Math.floor(seconds / 3600)
-    for (let h = snowHour + 1; h <= hour; h++) {
+    for (let h = worldHour + 1; h <= hour; h++) {
       snowLevel = stepSnowLevel(snowLevel, weather === 'snow')
+      if (h % 24 === MEAL_SETTLE_HOUR) settleMeals(h)
     }
-    snowHour = hour
+    worldHour = hour
     scene?.setTime(seconds)
     scene?.setSeason(calendarAt(seconds).season)
     scene?.setSnow(snowStamp())
@@ -381,6 +428,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         villagers: villagers.map((villager) => {
           const task = taskOf(tasks, villager.id)
           const worker = workers.find((item) => item.villagerId === villager.id)
+          const miss = missOf(villager.id)
           return {
             id: villager.id,
             name: villager.name,
@@ -391,6 +439,8 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
             carry: worker?.carry ?? 0,
             target: task?.target ?? null,
             resource: worker?.work ?? null,
+            fed: 1 - miss.unfed,
+            warm: 1 - miss.cold,
           }
         }),
         tier,
@@ -481,7 +531,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     setSeason(next: SeasonKind): void {
       const year = calendarAt(seconds).year
       seconds = gameSecondsOf(year, next, 1, 8)
-      snowHour = Math.floor(seconds / 3600)
+      worldHour = Math.floor(seconds / 3600)
       scene?.setTime(seconds)
       scene?.setSeason(next)
       emitState(true)
