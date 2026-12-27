@@ -204,11 +204,14 @@ export const GATHER_GAME_SECONDS_WORK: Readonly<Record<GatherResource, number>> 
   fish: 12 * 60,
 }
 
-/** 工作时段外（清晨 / 夜晚）慢多少倍 */
-export const GATHER_NIGHT_SLOW = 6
-
-/** 采集的工作时段：07:00–19:00（作息同一个口径） */
+/** 采集的工作时段：07:00–19:00（作息同一个口径）；工时外不产 */
 export const GATHER_HOURS: WorkHours = { start: 7, end: 19 }
+
+/** 每人随身容量（点数，首版占位）：装满停采、搬回营地放下才入库存 */
+export const VILLAGER_CARRY_POINTS = 20
+
+/** 走一格多少游戏秒（首版占位）：搬运 / 上工的路程按格数计时 */
+export const TRAVEL_GAME_SECONDS_PER_TILE = 1000
 
 // —— 积雪覆盖 ——
 

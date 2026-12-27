@@ -66,10 +66,8 @@ export interface GatherTask {
   readonly resource: GatherResource
   /** 目标格挑定时的总量，派工那一刻算一次 */
   readonly amount: number
-  /** 已采点数（小数累计） */
+  /** 已采点数（小数累计，进随身） */
   readonly taken: number
-  /** 上次结算的游戏秒 */
-  readonly lastAt: number
 }
 
 /** 营地里的这批人：名字按 id 取洗好的名字表，外貌种子互不相同 */

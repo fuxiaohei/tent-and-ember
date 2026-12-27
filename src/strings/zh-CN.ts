@@ -98,13 +98,20 @@ export const zhCN = {
       name: '名字',
       home: '住处',
       status: '状态',
+      carry: '随身',
       actions: '操作',
     },
     homeName: '营地',
     /** 状态：在某格干某工作，如 "伐木中 · 12,5" */
     statusWorking: (work: string, at: string) => `${work}中 · ${at}`,
+    /** 状态：有工种但没格可采，挂着等 */
+    statusWaiting: (work: string) => `${work}中 · 等活`,
+    statusHaul: '搬回营地',
+    statusCommute: '上工路上',
     statusWandering: '闲逛中',
     statusResting: '休息中',
+    /** 随身货，如 "12/20" */
+    carry: (value: number, cap: number) => `${value}/${cap}`,
     /** 坐标，如 "12,5" */
     at: (col: number, row: number) => `${col},${row}`,
     /** 召回：人回住所闲逛，格上的进度留着 */

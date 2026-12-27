@@ -140,13 +140,20 @@ export const en = {
       name: 'Name',
       home: 'Home',
       status: 'Status',
+      carry: 'Carry',
       actions: 'Actions',
     },
     homeName: 'Basecamp',
     /** 状态：在某格干某工作，如 "Fishing at 12,5" */
     statusWorking: (work: string, at: string) => `${work} at ${at}`,
+    /** 状态：有工种但没格可采，挂着等 */
+    statusWaiting: (work: string) => `${work} · waiting`,
+    statusHaul: 'Hauling home',
+    statusCommute: 'Walking to work',
     statusWandering: 'Wandering',
     statusResting: 'Resting',
+    /** 随身货，如 "12/20" */
+    carry: (value: number, cap: number) => `${value}/${cap}`,
     /** 坐标，如 "12,5" */
     at: (col: number, row: number) => `${col},${row}`,
     /** 召回：人回住所闲逛，格上的进度留着 */

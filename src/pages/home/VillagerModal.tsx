@@ -6,7 +6,7 @@
  */
 import { For, Index, Show, createSignal } from 'solid-js'
 import { BASIC_RESOURCE_KINDS, type GatherResource } from '@src/game/core/resources'
-import type { VillagerView } from '@src/game/driver'
+import { VILLAGER_CARRY_POINTS, type VillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
 
 interface VillagerModalProps {
@@ -22,14 +22,20 @@ export function VillagerModal(props: VillagerModalProps) {
   /** 派不出去的提示行；下次操作清掉 */
   const [hint, setHint] = createSignal<string | null>(null)
 
+  /** 状态列：跟着工种循环的四态走（在采 / 搬回营地 / 上工路上 / 在家） */
   const statusOf = (villager: VillagerView): string => {
-    if (villager.resource !== null && villager.target !== null) {
+    if (villager.phase === 'haul') return strings.villagers.statusHaul
+    if (villager.phase === 'commute') return strings.villagers.statusCommute
+    if (villager.phase === 'work' && villager.resource !== null && villager.target !== null) {
       return strings.villagers.statusWorking(
         strings.works.name[villager.resource],
         strings.villagers.at(villager.target.col, villager.target.row),
       )
     }
-    return villager.out ? strings.villagers.statusWandering : strings.villagers.statusResting
+    if (!villager.out) return strings.villagers.statusResting
+    return villager.resource !== null
+      ? strings.villagers.statusWaiting(strings.works.name[villager.resource])
+      : strings.villagers.statusWandering
   }
 
   const assign = (villager: VillagerView, work: GatherResource): void => {
@@ -60,6 +66,7 @@ export function VillagerModal(props: VillagerModalProps) {
           <span>{strings.villagers.columns.name}</span>
           <span>{strings.villagers.columns.home}</span>
           <span>{strings.villagers.columns.status}</span>
+          <span>{strings.villagers.columns.carry}</span>
           <span>{strings.villagers.columns.actions}</span>
         </div>
         <Index each={props.villagers}>
@@ -68,6 +75,9 @@ export function VillagerModal(props: VillagerModalProps) {
               <span class="home_modal-name">{villager().name}</span>
               <span class="home_modal-home">{strings.villagers.homeName}</span>
               <span class="home_modal-status">{statusOf(villager())}</span>
+              <span class="home_modal-carry">
+                {strings.villagers.carry(Math.floor(villager().carry), VILLAGER_CARRY_POINTS)}
+              </span>
               <span class="home_modal-actions">
                 <For each={BASIC_RESOURCE_KINDS}>
                   {(work) => (

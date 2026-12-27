@@ -4,6 +4,7 @@ import {
   DEFAULT_STOCK,
   GAME_SECONDS_PER_REAL_SECOND,
   SNOW_MAX,
+  VILLAGER_CARRY_POINTS,
 } from '@src/game/core/balance'
 import { decodeLocalKey } from '@src/game/core/hex/coords'
 import { MAX_FRAME, inTier, ringCells } from '@src/game/core/hex/expand'
@@ -193,7 +194,7 @@ describe('lite 驱动', () => {
     }).toEqual({ ground: true, stockWood: DEFAULT_STOCK.wood })
   })
 
-  it('派工作入库：按工种自动选格，木头随时间进库存', () => {
+  it('派工分块入库：砍倒先记随身，装满搬回家放下库存才涨', () => {
     const { driver } = driverOf()
     expect(driver.assignWork(0, 'wood')).toBe(true)
     expect({
@@ -201,22 +202,27 @@ describe('lite 驱动', () => {
       hasTarget: driver.view().villagers[0]!.target !== null,
     }).toEqual({ resource: 'wood', hasTarget: true })
     const before = driver.view().stock.wood
-    driver.step(3 * REAL_SECONDS_PER_GAME_HOUR)
-    expect(driver.view().stock.wood).toBeGreaterThan(before)
+    // 1 游戏小时：出工 + 开砍，最多攒一角随身 —— 一箱都没搬回，库存不动
+    driver.step(REAL_SECONDS_PER_GAME_HOUR)
+    expect(driver.view().stock.wood).toBe(before)
+    // 再 8 游戏小时：至少搬完一箱，按箱 / 按趟涨（精确的箱规在 work.test 钉）
+    driver.step(8 * REAL_SECONDS_PER_GAME_HOUR)
+    expect(driver.view().stock.wood - before).toBeGreaterThanOrEqual(VILLAGER_CARRY_POINTS)
   })
 
-  it('夜里变慢：同一格白天 1 游戏小时的入库量是夜里的 6 倍', () => {
+  it('夜里不产：下班带货回家放下，之后到天亮库存不动', () => {
     const { driver } = driverOf()
     expect(driver.assignWork(0, 'stone')).toBe(true)
-    const dayStart = driver.view().stock.stone
-    driver.step(REAL_SECONDS_PER_GAME_HOUR)
-    const dayGain = driver.view().stock.stone - dayStart
+    // 8:00→21:00：白天干活搬几趟，19:00 那趟把手头的货也放回家
     driver.step(13 * REAL_SECONDS_PER_GAME_HOUR)
-    const nightStart = driver.view().stock.stone
-    driver.step(REAL_SECONDS_PER_GAME_HOUR)
-    const nightGain = driver.view().stock.stone - nightStart
-    expect(dayGain).toBeGreaterThan(0)
-    expect(dayGain / nightGain).toBeCloseTo(6, 9)
+    const afterWork = driver.view().stock.stone
+    expect(afterWork).toBeGreaterThan(0)
+    // 21:00→次日 6:00：夜里一动不动
+    driver.step(9 * REAL_SECONDS_PER_GAME_HOUR)
+    expect(driver.view().stock.stone).toBe(afterWork)
+    // 7:00 后又出门干活：石场离营地 4~7 格、一箱要砍 18000 秒，给足上午到傍晚才搬得回
+    driver.step(12 * REAL_SECONDS_PER_GAME_HOUR)
+    expect(driver.view().stock.stone).toBeGreaterThan(afterWork)
   })
 
   it('暂停不入账；召回放人后不再产、任务的进度留着', () => {

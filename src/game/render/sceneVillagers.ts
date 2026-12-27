@@ -14,6 +14,7 @@ import {
 import { sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { GatherResource } from '@src/game/core/resources'
+import type { WorkPhase } from '@src/game/core/work'
 import {
   homeSpots,
   slotOffset,
@@ -31,7 +32,7 @@ import {
 import { createSheepShadowMaterial } from '@src/game/render/sheepMaterials'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
-/** 一个小人的现状快照：住处 / 干活的格 / 出门还是在家 */
+/** 一个小人的现状快照：住处 / 干活的格 / 工种循环走到哪 / 出门还是在家 */
 export interface VillagerPose {
   readonly id: number
   readonly seed: number
@@ -41,6 +42,8 @@ export interface VillagerPose {
   readonly resource: GatherResource | null
   /** 出门（工作时段）/ 在帐篷里 */
   readonly out: boolean
+  /** 工种循环：在格上采 / 搬货回家 / 走向格子 / 在家 */
+  readonly phase: WorkPhase
 }
 
 export interface VillagerLayer {
@@ -77,6 +80,7 @@ interface Route {
   target: TileCoord | null
   resource: GatherResource | null
   out: boolean
+  phase: WorkPhase
 }
 
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
@@ -132,16 +136,17 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return { x: center.x + offset.x, z: center.z + offset.z, yaw: offset.yaw }
   }
 
-  /** 这份快照该去哪：有工位去工位，天黑回门口，闲着在营地周围逛 */
+  /** 这份快照该去哪：在格上采 / 走向格子都去工位，搬货回家到门口，天黑回门口，闲着在营地周围逛 */
   const spotOf = (pose: VillagerPose, walker: Walker): { x: number; z: number; yaw: number } => {
     if (!pose.out) return doorSpot()
-    if (pose.target !== null && pose.resource !== null) {
+    if (pose.target !== null && pose.resource !== null && pose.phase !== 'haul') {
       return workSpot(pose.target, pose.home, pose.resource)
     }
+    if (pose.phase === 'haul') return doorSpot()
     return wanderSpot(walker)
   }
 
-  /** 到站后的姿态：干活 / 待机 / 隐入帐篷 */
+  /** 到站后的姿态：干活（只在 `work` 态）/ 待机 / 隐入帐篷 */
   const settleMode = (walker: Walker, pose: VillagerPose): void => {
     if (!pose.out) {
       walker.mode = 'hidden'
@@ -149,7 +154,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       return
     }
     walker.group.visible = true
-    if (pose.target !== null && pose.resource !== null) {
+    if (pose.phase === 'work' && pose.target !== null && pose.resource !== null) {
       walker.mode = 'work'
       walker.mounted.setAction(WORK_ACTIONS[pose.resource])
       kit.swapTool(walker, WORK_ACTIONS[pose.resource])
@@ -157,7 +162,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     }
     walker.mode = 'idle'
     walker.mounted.setAction('idle')
-    kit.swapTool(walker, 'idle')
+    // 工具随工种：在路上家伙不离手，闲着空手
+    kit.swapTool(walker, pose.phase === 'off' || pose.resource === null ? 'idle' : WORK_ACTIONS[pose.resource])
     if (walker.at === null || !spots.some((spot) => sameCoord(spot, walker.at))) {
       walker.at = spots[walker.slot % spots.length] ?? null
     }
@@ -202,11 +208,13 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           route.out !== pose.out ||
           route.target?.col !== pose.target?.col ||
           route.target?.row !== pose.target?.row ||
-          route.resource !== pose.resource
+          route.resource !== pose.resource ||
+          route.phase !== pose.phase
         routes.set(pose.id, {
           target: pose.target,
           resource: pose.resource,
           out: pose.out,
+          phase: pose.phase,
         })
         if (!moved) continue
         const spot = spotOf(pose, walker)
@@ -227,7 +235,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           walker.z = door.z
           walker.group.visible = true
         }
-        if (pose.out && pose.target !== null && pose.resource !== null) {
+        // 工具随工种：在路上（上工 / 搬货）家伙不离手，闲着空手
+        if (pose.out && pose.resource !== null && pose.phase !== 'off') {
           kit.swapTool(walker, WORK_ACTIONS[pose.resource])
         } else {
           kit.swapTool(walker, 'idle')
@@ -283,6 +292,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
               target: route?.target ?? null,
               resource: route?.resource ?? null,
               out: route?.out ?? true,
+              phase: route?.phase ?? 'off',
             })
           }
           active = true

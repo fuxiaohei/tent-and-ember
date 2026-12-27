@@ -1,13 +1,12 @@
 /**
- * 派工采集：任务 = 一格 + 一样；白天快、夜里慢；点数直接入库，树 / 石按棵掉。
+ * 派工采集：任务 = 一格 + 一样；点数先进随身，树 / 石按棵掉。
  *
  * 全是纯函数：driver 每帧把「任务 / 格子表 / 树石 / 鱼」一起交进来，
- * 变了的那份写回去。时间按工作时段分两档，跨档按各自的秒数分桶。
+ * 变了的那份写回去。产量只算工作时段（工时外不产）。
  */
 import {
   GATHER_GAME_SECONDS_WORK,
   GATHER_HOURS,
-  GATHER_NIGHT_SLOW,
 } from '@src/game/core/balance'
 import { workSecondsBetween } from '@src/game/core/gameTime'
 import {
@@ -33,12 +32,9 @@ import {
   type TileMap,
 } from '@src/game/core/hex/tiles'
 import {
-  addStock,
-  EMPTY_RESOURCES,
   type GatherResource,
-  type ResourceStock,
 } from '@src/game/core/resources'
-import { taskAt, taskOf, type GatherTask, type Villager } from '@src/game/core/villagers'
+import { taskAt, type GatherTask } from '@src/game/core/villagers'
 
 /** 采集能碰到的那份世界：格子表、树石、鱼 */
 export interface GatherWorld {
@@ -77,9 +73,8 @@ export function gatherResourceAt(world: GatherWorld, coord: TileCoord): GatherRe
 }
 
 /**
- * 从 `from` 到 `to` 采到多少点：工作时段按 `GATHER_GAME_SECONDS_WORK`，
- * 其余慢 `GATHER_NIGHT_SLOW` 倍；有效产量乘 `rate`（效率系数，缺省 1）。
- * `to <= from` 回 0。
+ * 从 `from` 到 `to` 采到多少点：只算工作时段的秒数（工时外不产），
+ * 产量乘 `rate`（效率系数，缺省 1）。`to <= from` 回 0。
  */
 export function gatherPointsBetween(
   resource: GatherResource,
@@ -89,9 +84,7 @@ export function gatherPointsBetween(
 ): number {
   if (!(to > from)) return 0
   const work = workSecondsBetween(from, to, GATHER_HOURS)
-  const idle = to - from - work
-  const secondsPerPoint = GATHER_GAME_SECONDS_WORK[resource]
-  return (work / secondsPerPoint + idle / (secondsPerPoint * GATHER_NIGHT_SLOW)) * rate
+  return (work / GATHER_GAME_SECONDS_WORK[resource]) * rate
 }
 
 /**
@@ -130,41 +123,23 @@ export function pickWorkTile(
 }
 
 /**
- * 派工作：按工种自动选格（`pickWorkTile`），不点格。
- * 同工再点原样不动；换工先看新工有没有格（没格整个当没点，人留在原工作）再放旧格；
- * 空进度格接着采（`taken` 留着），新格起任务、`amount` 取当时地上总量。
- * 人不存在 / 没格可派 → `null`。
+ * 挂上一格：空进度格接着采（`taken` 留着），没任务的格起新任务、
+ * `amount` 取当时地上总量。
  */
-export function assignWork(
-  villagers: readonly Villager[],
+export function attachTask(
   tasks: readonly GatherTask[],
   world: GatherWorld,
-  villagerId: number,
+  target: TileCoord,
   resource: GatherResource,
-  tier: number,
-  now: number,
-): readonly GatherTask[] | null {
-  const villager = villagers.find((item) => item.id === villagerId)
-  if (villager === undefined) return null
-  const current = taskOf(tasks, villagerId)
-  if (current?.resource === resource) return tasks
-  const target = pickWorkTile(world, tasks, resource, villager.home, tier)
-  if (target === null) return null
-  const free = current === undefined ? tasks : recallGather(tasks, villagerId)
-  const resting = taskAt(free, target)
+  villagerId: number,
+): readonly GatherTask[] {
+  const resting = taskAt(tasks, target)
   if (resting !== undefined) {
-    return free.map((task) => (task === resting ? { ...task, villagerId, lastAt: now } : task))
+    return tasks.map((task) => (task === resting ? { ...task, villagerId } : task))
   }
   return [
-    ...free,
-    {
-      villagerId,
-      target,
-      resource,
-      amount: tileAmountOf(world, target, resource),
-      taken: 0,
-      lastAt: now,
-    },
+    ...tasks,
+    { villagerId, target, resource, amount: tileAmountOf(world, target, resource), taken: 0 },
   ]
 }
 
@@ -182,62 +157,28 @@ export function recallGather(
   return next.every((task, index) => task === tasks[index]) ? tasks : next
 }
 
-/** 结算一段的结果：状态与世界哪份没变就原样交回 */
-export interface GatherSettled {
-  readonly tasks: readonly GatherTask[]
+/** 采一段点数的结果：任务与世界哪份没变就原样交回 */
+export interface GatherChopped {
+  readonly task: GatherTask
   readonly world: GatherWorld
-  /** 这一段入库的量 */
-  readonly stock: ResourceStock
+  /** 这一格采完了（地上整格清） */
+  readonly done: boolean
 }
 
 /**
- * 结算一段：逐任务把 `lastAt..now` 的点数入库、扣地上、推进 `taken`。
- * 采完一格（`taken >= amount`）地上剩下的整格清、任务结束。
- * 什么都没变就原样交回同一份 `tasks` / `world`，`stock` 是空表。
+ * 采一段点数：推进格上账 —— `taken` 走多少、树 / 石按棵掉、鱼随账递减。
+ * 采完一格（`taken >= amount`）地上剩下的整格清、格子元素空出来，`done` 为真。
+ * `points` 超出余量的作废（夹在余量上）；采 0 点原样交回。
  */
-export function settleGather(
-  tasks: readonly GatherTask[],
+export function chopGather(
+  task: GatherTask,
   world: GatherWorld,
-  now: number,
-  rate = 1,
-): GatherSettled {
+  points: number,
+): GatherChopped {
+  const gained = Math.min(Math.max(0, points), task.amount - task.taken)
+  const taken = task.taken + gained
   let nextWorld = world
-  let stock: ResourceStock = EMPTY_RESOURCES
-  const next: GatherTask[] = []
-  for (const task of tasks) {
-    // 召回后空着的格：不干活，原样留着
-    if (task.villagerId === null) {
-      next.push(task)
-      continue
-    }
-    const points = gatherPointsBetween(task.resource, task.lastAt, now, rate)
-    const gained = Math.min(points, task.amount - task.taken)
-    const taken = task.taken + Math.max(0, gained)
-    if (gained > 0) {
-      stock = addStock(stock, { ...EMPTY_RESOURCES, [task.resource]: gained })
-    }
-    const settled: GatherTask = taken === task.taken && now === task.lastAt
-      ? task
-      : { ...task, taken, lastAt: now }
-    if (taken < task.amount) {
-      // 树 / 石按棵掉、鱼随账递减：地上读数跟着走
-      if (task.resource === 'wood') {
-        const dropped = task.amount - tileWoodOf(nextWorld.props, task.target)
-        const fallen = countFallen(nextWorld.props.trees, task.target, taken, dropped, (tree) => tree.wood)
-        const props = withoutLeadingTrees(nextWorld.props, task.target, fallen)
-        if (props !== nextWorld.props) nextWorld = { ...nextWorld, props }
-      } else if (task.resource === 'stone') {
-        const dropped = task.amount - tileStoneOf(nextWorld.props, task.target)
-        const fallen = countFallen(nextWorld.props.rocks, task.target, taken, dropped, (rock) => rock.stone)
-        const props = withoutLeadingRocks(nextWorld.props, task.target, fallen)
-        if (props !== nextWorld.props) nextWorld = { ...nextWorld, props }
-      } else {
-        const fish = withFishCurrent(nextWorld.fish, task.target, task.amount - taken)
-        if (fish !== nextWorld.fish) nextWorld = { ...nextWorld, fish }
-      }
-      next.push(settled)
-      continue
-    }
+  if (taken >= task.amount) {
     // 采完：地上整格清（树石全掉、鱼归零），格子元素空出来，任务结束
     if (task.resource === 'wood') {
       const props = withoutLeadingTrees(nextWorld.props, task.target, Infinity)
@@ -250,13 +191,25 @@ export function settleGather(
       if (fish !== nextWorld.fish) nextWorld = { ...nextWorld, fish }
     }
     nextWorld = { ...nextWorld, tiles: nextWorld.tiles.withoutElement(task.target) }
+    return { task: { ...task, taken }, world: nextWorld, done: true }
   }
-  const tasksSame = next.length === tasks.length && next.every((task, index) => task === tasks[index])
-  return {
-    tasks: tasksSame ? tasks : next,
-    world: nextWorld,
-    stock,
+  if (gained <= 0) return { task, world, done: false }
+  // 树 / 石按棵掉、鱼随账递减：地上读数跟着走
+  if (task.resource === 'wood') {
+    const dropped = task.amount - tileWoodOf(nextWorld.props, task.target)
+    const fallen = countFallen(nextWorld.props.trees, task.target, taken, dropped, (tree) => tree.wood)
+    const props = withoutLeadingTrees(nextWorld.props, task.target, fallen)
+    if (props !== nextWorld.props) nextWorld = { ...nextWorld, props }
+  } else if (task.resource === 'stone') {
+    const dropped = task.amount - tileStoneOf(nextWorld.props, task.target)
+    const fallen = countFallen(nextWorld.props.rocks, task.target, taken, dropped, (rock) => rock.stone)
+    const props = withoutLeadingRocks(nextWorld.props, task.target, fallen)
+    if (props !== nextWorld.props) nextWorld = { ...nextWorld, props }
+  } else {
+    const fish = withFishCurrent(nextWorld.fish, task.target, task.amount - taken)
+    if (fish !== nextWorld.fish) nextWorld = { ...nextWorld, fish }
   }
+  return { task: { ...task, taken }, world: nextWorld, done: false }
 }
 
 /**
