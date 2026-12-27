@@ -299,7 +299,7 @@ button {
 
 .home_modal-panel {
   position: relative;
-  width: min(840px, calc(100vw - 48px));
+  width: min(900px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
   overflow: auto;
   padding: 16px 20px 18px;
@@ -318,8 +318,8 @@ button {
 
 .home_modal-title {
   color: #3f3f46;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -344,9 +344,114 @@ button {
   color: #3f3f46;
 }
 
+/* 人物卡片行：大头像 + 名字 / 住处 / 状态点 / 工种徽标，点卡镜头飞过去 */
+.home_modal-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+
+.home_vcard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  background: #ffffff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home_vcard:hover {
+  border-color: #a1a1aa;
+}
+
+.home_vcard-on,
+.home_vcard-on:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.home_vcard-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home_vcard-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home_vcard-name {
+  color: #27272a;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.home_vcard-home {
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.home_vcard-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #52525b;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.home_vcard-badge {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #f4f4f5;
+}
+
+/* 状态点：工作绿 / 路上蓝 / 空闲灰 / 休息浅灰 */
+.home_dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.home_dot-work {
+  background: #16a34a;
+}
+
+.home_dot-move {
+  background: #2563eb;
+}
+
+.home_dot-rest {
+  background: #d4d4d8;
+}
+
+.home_modal-sec-title {
+  margin-bottom: 6px;
+  color: #3f3f46;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .home_modal-row {
   display: grid;
-  grid-template-columns: 110px 80px 1fr 72px auto;
+  grid-template-columns: 150px 72px 1fr 56px auto;
   align-items: center;
   gap: 12px;
   min-height: 34px;
@@ -369,14 +474,22 @@ button {
 }
 
 .home_modal-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 
 .home_modal-carry {
-  color: #3f3f46;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #3f3f46;
+  color: #fafafa;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .home_modal-actions {
@@ -385,6 +498,9 @@ button {
 }
 
 .home_modal-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 5px 10px;
   border: 1px solid #d4d4d8;
   border-radius: 8px;

@@ -102,6 +102,15 @@ export const zhCN = {
       actions: '操作',
     },
     homeName: '营地',
+    /** 工作区的段标题 */
+    workTitle: '工作',
+    /** 卡片上的短状态：跟着状态点走 */
+    statusShort: {
+      work: '工作中',
+      move: '路上',
+      idle: '空闲中',
+      rest: '休息中',
+    },
     /** 状态：在某格干某工作，如 "伐木中 · 12,5" */
     statusWorking: (work: string, at: string) => `${work}中 · ${at}`,
     /** 状态：有工种但没格可采，挂着等 */

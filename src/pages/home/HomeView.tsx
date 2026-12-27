@@ -194,6 +194,7 @@ export function HomeView() {
             villagers={view().villagers}
             onAssign={(id, work) => driver.assignWork(id, work)}
             onRecall={(id) => driver.recall(id)}
+            onCenter={(villager) => driver.centerOn(villager.target ?? villager.home)}
             onClose={() => setShowVillagers(false)}
           />
         </Show>

@@ -144,6 +144,15 @@ export const en = {
       actions: 'Actions',
     },
     homeName: 'Basecamp',
+    /** 工作区的段标题 */
+    workTitle: 'Work',
+    /** 卡片上的短状态：跟着状态点走 */
+    statusShort: {
+      work: 'Working',
+      move: 'On the way',
+      idle: 'Idle',
+      rest: 'Resting',
+    },
     /** 状态：在某格干某工作，如 "Fishing at 12,5" */
     statusWorking: (work: string, at: string) => `${work} at ${at}`,
     /** 状态：有工种但没格可采，挂着等 */
