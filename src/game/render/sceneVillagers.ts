@@ -212,7 +212,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return wanderSpot(walker)
   }
 
-  /** 到站后的姿态：干活（只在 `work` 态）/ 待机 / 隐入帐篷 */
+  /** 到站后的姿态：干活（只在 `work` 态）/ 待命（有工种没到点）/ 待机 / 隐入帐篷 */
   const settleMode = (walker: Walker, pose: VillagerPose): void => {
     if (!pose.out) {
       walker.mode = 'hidden'
@@ -223,6 +223,14 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     if (pose.phase === 'work' && pose.target !== null && pose.resource !== null) {
       walker.mode = 'work'
       walker.mounted.setAction(WORK_ACTIONS[pose.resource])
+      kit.swapTool(walker, WORK_ACTIONS[pose.resource])
+      return
+    }
+    // 有工种、没到点（账上还在 commute / 搬运）：原地待命等账转过来，不进闲逛 ——
+    // 画面比账快，早到的那几秒一旦闲逛就会被人从工位拽走、账到了再拽回来
+    if (pose.resource !== null && pose.phase !== 'off') {
+      walker.mode = 'work'
+      walker.mounted.setAction('idle')
       kit.swapTool(walker, WORK_ACTIONS[pose.resource])
       return
     }
@@ -307,8 +315,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         } else {
           kit.swapTool(walker, 'idle')
         }
-        // 闲逛只走邻格，直走；上工 / 搬运 / 回家沿路网绕开林石水
-        if (pose.out && pose.phase === 'off') {
+        // 闲逛只走邻格、直走；带着工位目标的 off（派工那一瞬）与上工 / 搬运 / 回家一样走路网
+        if (pose.out && pose.phase === 'off' && pose.target === null) {
           walkTo(walker, spot)
         } else {
           const goal =
