@@ -10,6 +10,7 @@ import { For, Index, Show, createMemo, createSignal } from 'solid-js'
 import { BASIC_RESOURCE_KINDS, type GatherResource } from '@src/game/core/resources'
 import { VILLAGER_CARRY_POINTS, type VillagerView } from '@src/game/driver'
 import { VillagerAvatar } from '@src/pages/home/VillagerAvatar'
+import { IconRecall } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { strings } from '@src/strings'
 
@@ -235,10 +236,11 @@ export function VillagerModal(props: VillagerModalProps) {
                       type="button"
                       class="home_modal-cta"
                       classList={{ 'home_modal-cta-on': villager().resource === work }}
+                      title={strings.works.name[work]}
+                      aria-label={strings.works.name[work]}
                       onClick={() => assign(villager(), work)}
                     >
                       <ResourceIcon kind={work} />
-                      {strings.works.name[work]}
                     </button>
                   )}
                 </For>
@@ -246,12 +248,14 @@ export function VillagerModal(props: VillagerModalProps) {
                   type="button"
                   class="home_modal-cta"
                   disabled={villager().resource === null}
+                  title={strings.villagers.recall}
+                  aria-label={strings.villagers.recall}
                   onClick={() => {
                     setHint(null)
                     props.onRecall(villager().id)
                   }}
                 >
-                  {strings.villagers.recall}
+                  <IconRecall />
                 </button>
               </span>
             </div>

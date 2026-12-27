@@ -53,6 +53,17 @@ export function IconRotate(props: IconProps) {
   )
 }
 
+/** 召回：箭头退回竖线 */
+export function IconRecall(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <line x1="21" y1="12" x2="9" y2="12" />
+      <polyline points="13 8 9 12 13 16" />
+      <line x1="5" y1="4" x2="5" y2="20" />
+    </IconBase>
+  )
+}
+
 /** 复原：回到默认视角 */
 export function IconReset(props: IconProps) {
   return (
