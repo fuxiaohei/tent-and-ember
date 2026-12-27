@@ -10,11 +10,9 @@ npm run lint
 npm test
 npm run build
 npm run preview
-npm run params     # re-export the parameter tables and map-generation golden values
 ```
 
 Acceptance checks: `typecheck` / `test` / `build`. The home page is `/`.
-After changing parameters or generation rules, rerun `npm run params` and commit all generated files together.
 
 ## Layout
 
@@ -35,17 +33,16 @@ src/
     └── driver.ts            Driver layer: land + scene + presentation clock (the UI's only interface)
 
 public/                      favicon, fonts and brand assets
-scripts/                     params collection/export (see below)
 test/                        Mirrors src layers; cross-layer guards at the root
-docs/params.json | params.md Auto-generated parameter tables; golden values in test/fixtures/golden.json
+docs/plans/                  Age design, the 0.1.x roadmap and per-slice plans (ages.md)
+docs/screenshots/            README screenshots
 ```
 
 ## Conventions
 
 - **Dependency direction**: `core` does not depend on three / DOM / models / render; `models` depends only on core; `render` depends on models; `driver` depends on render; `pages` gets scene types only through driver. `test/layers.test.ts` guards this.
 - **State flow**: the driver owns the map, the scene and the presentation clock. The UI reads `view()` and writes intents into driver methods; it never touches the scene or the map data. State changes arrive as `state-changed` events.
-- **Values live only in `core/balance.ts`**: tuning values for time, map, tree/rock density, fish and snow live here; algorithm thresholds, presentation durations, colors and geometry stay in their own modules. Units belong in names (`*GameSeconds` / `*Seconds`).
-- **Exported constants**: `npm run params` builds parameter tables from module exports, so private constants are omitted. Do not turn `balance.ts` into a directory.
+- **Values live only in `core/balance.ts`**: tuning values for time, map, tree/rock density, fish and snow live here; algorithm thresholds, presentation durations, colors and geometry stay in their own modules. Units belong in names (`*GameSeconds` / `*Seconds`). Do not turn `balance.ts` into a directory.
 - **UI copy lives only in `strings/`**: `en.ts` defines the type and `zh-CN.ts` mirrors every key; components only `import { strings }` and never hard-code copy. Do not read copy at module top level; read it inside JSX.
 - **Presentation does not enter the world**: seasons, weather, day/night and snow are presentation; the driver keeps only game seconds.
 - **Page background**: `#EAEAEA` is defined only in `app.css`; the canvas clears transparently. Desktop first, `body { min-width: 800px }`.
@@ -69,7 +66,7 @@ docs/params.json | params.md Auto-generated parameter tables; golden values in t
 
 `test/` tests pure logic only (node environment), mirrors `src/` layers, one module per file.
 
-Root guards: `layers.test.ts` guards import direction, `params.test.ts` and `golden.test.ts` guard parameter tables and golden map-generation values. The golden fixture pins「同一个 seed 必须长出同一份地图」— regenerate it with `npm run params` when generation rules change on purpose.
+Root guards: `layers.test.ts` guards import direction. 同一个 seed 必须长出同一份地图：生成用例都钉固定 seed，改生成规则时逐条看断言。
 
 ## Visual Checks
 
