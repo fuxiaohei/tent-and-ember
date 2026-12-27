@@ -37,6 +37,7 @@
 2. 未明确指示不 commit / push。
 3. 日常提交落 `dev`；`main` 只在发布时快进。
 4. 发布由我明确说，流程见下方「发布流程」。
+5. 版本号跟切片走：做完一个切片把 `package.json` 与 `package-lock.json`（两处）改成切片号，提交 `chore: 版本 x.y.z`。改版本号不是发布，不用问版本号、不打 tag、不 push。
 
 ## Review
 
