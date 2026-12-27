@@ -111,13 +111,18 @@ export function slotOffset(
 }
 
 /**
- * 营地周围的闲逛格：六邻里上得去的陆地格，按固定邻序排。
- * 营地自己不算 —— 那格上是帐篷。
+ * 营地周围的闲逛格：六邻里没有资源覆盖（不长树石矿）的空地格，按固定邻序排。
+ * 营地自己不算 —— 那格上是帐篷；采完腾出来的格子自动进圈。
  */
 export function homeSpots(camp: TileCoord, tiles: TileMap): readonly TileCoord[] {
   return neighbors(camp.col, camp.row).filter((coord) => {
     const tile = tiles.get(coord)
-    return tile !== undefined && tile.inside && !isWaterTerrain(tile.terrain)
+    return (
+      tile !== undefined &&
+      tile.inside &&
+      !isWaterTerrain(tile.terrain) &&
+      tile.element === undefined
+    )
   })
 }
 

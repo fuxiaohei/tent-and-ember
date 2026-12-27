@@ -47,11 +47,24 @@ export interface GrandLand {
   readonly fish: ReadonlyMap<string, FishStock>
   /** 羊圈：只在扩大环，每环一个 */
   readonly pens: readonly SheepPen[]
-  /** 营地：起始窗中心最近的空地格（同距按 row、col） */
+  /** 营地：起始窗里环上空地最多的空地格（同数按离窗心近、row、col） */
   readonly camp: TileCoord
 }
 
-/** 营地选址：起始窗里离中心最近的空地格；都长着东西就退到最近的陆地格 */
+/** 这一格周围（六邻）的空地格数：营地要个敞亮的院子，闲逛有的走 */
+function ringEmptyOf(tiles: TileMap, cell: TileCoord): number {
+  return neighbors(cell.col, cell.row).filter((coord) => {
+    const tile = tiles.get(coord)
+    return (
+      tile !== undefined &&
+      tile.inside &&
+      !isWaterTerrain(tile.terrain) &&
+      tile.element === undefined
+    )
+  }).length
+}
+
+/** 营地选址：起始窗里环上空地最多的空地格（同数按离窗心近、row、col） */
 function campTileOf(tiles: TileMap): TileCoord {
   const window = tierFrame(0)
   const center = {
@@ -64,8 +77,9 @@ function campTileOf(tiles: TileMap): TileCoord {
     const cell = decodeLocalKey(MAX_FRAME, key)
     const tile = tiles.get(cell)
     if (tile === undefined || !tile.inside || isWaterTerrain(tile.terrain)) continue
+    if (tile.element !== undefined) continue
     const score: readonly [number, number, number] = [
-      tile.element === undefined ? 0 : 1,
+      -ringEmptyOf(tiles, cell),
       hexDistance(center, cell),
       cell.row * MAX_FRAME.cols + cell.col,
     ]
