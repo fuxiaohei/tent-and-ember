@@ -23,6 +23,9 @@ export const RESOURCE_KINDS = [
 
 export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 
+/** 可派工采集的资源 = 本地采集那三种 */
+export type GatherResource = (typeof BASIC_RESOURCE_KINDS)[number]
+
 /** 一份存量 */
 export type ResourceStock = Readonly<Record<ResourceKind, number>>
 

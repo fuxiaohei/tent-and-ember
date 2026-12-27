@@ -8,7 +8,16 @@
  * 羊圈同理：起始窗不放，第一环一群、外环两群。
  */
 import { TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
-import { inFrame, localKey, neighbors, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
+import {
+  decodeLocalKey,
+  hexDistance,
+  inFrame,
+  localKey,
+  neighbors,
+  tileKey,
+  type TileCoord,
+  type TileFrame,
+} from '@src/game/core/hex/coords'
 import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
@@ -20,8 +29,9 @@ import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import { buildDeposits, type DepositPlacement } from '@src/game/core/hex/deposits'
 import { buildRocks } from '@src/game/core/hex/rocks'
 import { buildSheepPen, type SheepPen } from '@src/game/core/hex/sheepPen'
+import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { mixSeed } from '@src/game/core/random'
-import { MAX_FRAME, TIER_COUNT, ringCells, tierCells } from '@src/game/core/hex/expand'
+import { MAX_FRAME, TIER_COUNT, ringCells, tierCells, tierFrame } from '@src/game/core/hex/expand'
 
 export interface GrandLandOptions {
   readonly seed: number
@@ -37,6 +47,39 @@ export interface GrandLand {
   readonly fish: ReadonlyMap<string, FishStock>
   /** 羊圈：只在扩大环，每环一个 */
   readonly pens: readonly SheepPen[]
+  /** 营地：起始窗中心最近的空地格（同距按 row、col） */
+  readonly camp: TileCoord
+}
+
+/** 营地选址：起始窗里离中心最近的空地格；都长着东西就退到最近的陆地格 */
+function campTileOf(tiles: TileMap): TileCoord {
+  const window = tierFrame(0)
+  const center = {
+    col: Math.floor(window.x + window.cols / 2),
+    row: Math.floor(window.y + window.rows / 2),
+  }
+  let best: TileCoord = center
+  let bestScore: readonly [number, number, number] | null = null
+  for (const key of tierCells(0)) {
+    const cell = decodeLocalKey(MAX_FRAME, key)
+    const tile = tiles.get(cell)
+    if (tile === undefined || !tile.inside || isWaterTerrain(tile.terrain)) continue
+    const score: readonly [number, number, number] = [
+      tile.element === undefined ? 0 : 1,
+      hexDistance(center, cell),
+      cell.row * MAX_FRAME.cols + cell.col,
+    ]
+    const better =
+      bestScore === null ||
+      score[0] < bestScore[0] ||
+      (score[0] === bestScore[0] &&
+        (score[1] < bestScore[1] || (score[1] === bestScore[1] && score[2] < bestScore[2])))
+    if (better) {
+      best = cell
+      bestScore = score
+    }
+  }
+  return best
 }
 
 /** 找羊圈先换几个种子贴树林选址；都找不到再放宽到不要求树林 */
@@ -192,5 +235,6 @@ export function buildGrandLand(options: GrandLandOptions): GrandLand {
     },
     fish: buildFish(terrain, options.seed),
     pens,
+    camp: campTileOf(tiles),
   }
 }

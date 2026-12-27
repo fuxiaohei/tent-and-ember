@@ -7,7 +7,7 @@
  */
 import { FISH_PER_TILE } from '@src/game/core/balance'
 import { hashUnit, mixSeed } from '@src/game/core/random'
-import { tileKey } from '@src/game/core/hex/coords'
+import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { TerrainMap } from '@src/game/core/hex/terrain'
 
 /** 鱼上限的盐值：按 seed 与坐标定值，不进别的随机流 */
@@ -33,4 +33,22 @@ export function buildFish(terrain: TerrainMap, seed: number): ReadonlyMap<string
     stocks.set(tileKey(tile), { cap, current: cap })
   }
   return stocks
+}
+
+/**
+ * 改一格的鱼存量，交回新表；`current` 夹在 0 与上限之间。
+ * 值没变原样交回同一个对象。
+ */
+export function withFishCurrent(
+  fish: ReadonlyMap<string, FishStock>,
+  coord: TileCoord,
+  current: number,
+): ReadonlyMap<string, FishStock> {
+  const stock = fish.get(tileKey(coord))
+  if (stock === undefined) return fish
+  const next = Math.max(0, Math.min(stock.cap, current))
+  if (next === stock.current) return fish
+  const map = new Map(fish)
+  map.set(tileKey(coord), { cap: stock.cap, current: next })
+  return map
 }

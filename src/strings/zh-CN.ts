@@ -88,6 +88,17 @@ export const zhCN = {
     },
   },
 
+  /** 村民卡与地块卡的派工按钮 */
+  villagers: {
+    label: '村民',
+    idle: '闲着',
+    working: (resource: string, at: string) => `${at} 采${resource}`,
+    at: (col: number, row: number) => `${col},${row}`,
+    dispatch: '派工',
+    recall: '召回',
+    busy: '没有闲人',
+  },
+
   /** 地块信息卡：坐标 + 地形 / 地面元素 / 资源读数 */
   tile: {
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */

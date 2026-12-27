@@ -4,7 +4,7 @@ import { setLang, strings } from '@src/strings'
 import { en } from '@src/strings/en'
 import { defaultLang, parseLang } from '@src/strings/lang'
 import { zhCN } from '@src/strings/zh-CN'
-import { clockValue, countValue, fpsValue, triangleValue } from '@src/strings/format'
+import { clockValue, countValue, fpsValue, inventoryValue, triangleValue } from '@src/strings/format'
 import { seasonOptions } from '@src/ui/seasonOptions'
 import { weatherOptions } from '@src/ui/weatherOptions'
 
@@ -27,15 +27,17 @@ describe('读数格式', () => {
     expect(triangleValue(1_000_000_000)).toBe('1.0B')
   })
 
-  it('时钟补零到两位，FPS 进位取整，统计没就绪是 "--"', () => {
+  it('时钟补零到两位，FPS 进位取整，计数与库存的小数取整，统计没就绪是 "--"', () => {
     expect({
       clock: [clockValue(8, 0), clockValue(23, 50)],
       fps: [fpsValue(undefined), fpsValue(59.6)],
-      count: [countValue(undefined), countValue(1234)],
+      count: [countValue(undefined), countValue(1234), countValue(121.417)],
+      inventory: [inventoryValue(87.5833, 89)],
     }).toEqual({
       clock: ['08:00', '23:50'],
       fps: ['--', '60'],
-      count: ['--', '1,234'],
+      count: ['--', '1,234', '121'],
+      inventory: ['87/89'],
     })
   })
 })

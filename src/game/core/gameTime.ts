@@ -78,6 +78,33 @@ export function calendarAt(totalGameSeconds: number): GameCalendar {
   }
 }
 
+/** 一天里的工作时段：`start` 点起、`end` 点止（`end` 不含） */
+export interface WorkHours {
+  readonly start: number
+  readonly end: number
+}
+
+/**
+ * 从 `from` 到 `to` 里落进工作时段的秒数：按天切段各算各的，跨天自动接下一天。
+ * `to <= from` 回 0。
+ */
+export function workSecondsBetween(
+  from: number,
+  to: number,
+  workHours: WorkHours,
+): number {
+  if (!(to > from)) return 0
+  const dayStart = workHours.start * 3600
+  const dayEnd = workHours.end * 3600
+  let seconds = 0
+  for (let day = Math.floor(from / DAY_GAME_SECONDS); day <= Math.floor((to - 1) / DAY_GAME_SECONDS); day++) {
+    const start = Math.max(from, day * DAY_GAME_SECONDS + dayStart)
+    const end = Math.min(to, day * DAY_GAME_SECONDS + dayEnd)
+    if (end > start) seconds += end - start
+  }
+  return seconds
+}
+
 /** 游戏总秒数 → 当天的时钟读数（向下取到 10 分钟），跨天自动回绕 */
 export function clockAt(totalGameSeconds: number): GameClock {
   const seconds = Number.isFinite(totalGameSeconds) ? totalGameSeconds : 0

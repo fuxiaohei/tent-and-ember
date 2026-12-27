@@ -21,6 +21,7 @@ import { ResourceCard } from '@src/pages/home/ResourceCard'
 import { SettingsPanel } from '@src/pages/home/SettingsPanel'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeCard } from '@src/pages/home/TimeCard'
+import { VillagerCard } from '@src/pages/home/VillagerCard'
 import { PREFS, readPref, writePref } from '@src/pages/home/homePrefs'
 
 /** 照片文件名的时间戳，如 "20261226-191200" */
@@ -164,6 +165,7 @@ export function HomeView() {
             weather={view().weather}
           />
           <ResourceCard stock={view().stock} />
+          <VillagerCard villagers={view().villagers} />
           <Show when={showFps()}>
             <FpsCard stats={view().stats} />
           </Show>
@@ -178,10 +180,16 @@ export function HomeView() {
           onPickSpeed={pickSpeed}
           onPhoto={takePhoto}
         />
-        {/* 右下角地块信息卡 */}
+        {/* 右下角地块信息卡：有资源的格带派工 / 召回 */}
         <Show when={view().tile}>
           {(tile) => (
-            <TileInfoCard {...tile()} onCenter={() => driver.centerOn(tile().coord)} />
+            <TileInfoCard
+              {...tile()}
+              onCenter={() => driver.centerOn(tile().coord)}
+              canDispatch={view().villagers.some((villager) => villager.target === null)}
+              onDispatch={() => driver.dispatch(tile().coord)}
+              onRecall={(id) => driver.recall(id)}
+            />
           )}
         </Show>
       </Show>

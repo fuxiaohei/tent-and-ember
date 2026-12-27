@@ -58,6 +58,31 @@ export function tileStoneOf(props: MapProps, coord: TileCoord): number {
   return stone
 }
 
+/**
+ * 采掉一格最前面 `count` 棵树（按摆放顺序），交回新表；
+ * 一棵都没少原样交回同一个对象。
+ */
+export function withoutLeadingTrees(props: MapProps, coord: TileCoord, count: number): MapProps {
+  let left = count
+  const trees = props.trees.filter((tree) => {
+    if (!sameCoord(tree, coord) || left <= 0) return true
+    left--
+    return false
+  })
+  return trees.length === props.trees.length ? props : { ...props, trees }
+}
+
+/** 同 `withoutLeadingTrees`，去石头 */
+export function withoutLeadingRocks(props: MapProps, coord: TileCoord, count: number): MapProps {
+  let left = count
+  const rocks = props.rocks.filter((rock) => {
+    if (!sameCoord(rock, coord) || left <= 0) return true
+    left--
+    return false
+  })
+  return rocks.length === props.rocks.length ? props : { ...props, rocks }
+}
+
 /** 这一格的资源合计：树出木头、石头出石头、矿点出黏土 / 铁矿石、水面格有鱼，没有就是 0 */
 export function tileResourcesOf(
   props: MapProps,

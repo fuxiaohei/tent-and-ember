@@ -30,13 +30,28 @@ import {
 } from '@src/game/core/gameTime'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import { stepSnowLevel, type SnowCoverStamp } from '@src/game/core/snowCover'
-import type { ResourceStock } from '@src/game/core/resources'
+import { addStock, type GatherResource, type ResourceStock } from '@src/game/core/resources'
+import {
+  dispatchGather,
+  gatherResourceAt,
+  recallGather,
+  settleGather,
+  type GatherWorld,
+} from '@src/game/core/gather'
+import {
+  taskAt,
+  taskOf,
+  villagersAt,
+  type GatherTask,
+  type Villager,
+} from '@src/game/core/villagers'
 import {
   createHexGridScene,
   type CameraMode,
   type HexGridScene,
 } from '@src/game/render/hexGridScene'
 import type { SceneStats } from '@src/game/render/sceneStats'
+import type { VillagerPose } from '@src/game/render/sceneVillagers'
 
 // 页面要用的实现类型与读数口径常量由驱动层转出去：页面只跟 driver 打交道，不碰 render 与 core
 export type { CameraMode } from '@src/game/render/hexGridScene'
@@ -53,6 +68,24 @@ export interface TileSelection {
   /** 冬天冻住的水面 */
   readonly frozen: boolean
   readonly resources: TileResources
+  /** 这一格能派工采什么；矿点与采空的格没有这一项 */
+  readonly work?: TileWork
+}
+
+/** 一格的派工信息：采什么、谁在这格干活 */
+export interface TileWork {
+  readonly resource: GatherResource
+  /** 在这格干活的人；`null` = 还没派人 */
+  readonly worker: { readonly id: number; readonly name: string } | null
+}
+
+/** 一个村民的现状读数 */
+export interface VillagerView {
+  readonly id: number
+  readonly name: string
+  /** 干活的格；`null` = 闲 */
+  readonly target: TileCoord | null
+  readonly resource: GatherResource | null
 }
 
 /** 页面读得到的一份现状：时刻 / 日历 / 天气 / 雪量 / 库存 / 镜头 / 开关 / 选中格 */
@@ -66,6 +99,8 @@ export interface LiteView {
   readonly snow: SnowCoverStamp
   /** 镇上库存 */
   readonly stock: ResourceStock
+  /** 村民现状 */
+  readonly villagers: readonly VillagerView[]
   /** 当前扩大档位：0 = 起始窗，`MAX_TIER` = 整图 */
   readonly tier: number
   readonly zoom: number
@@ -124,6 +159,10 @@ export interface LiteDriver {
   setEdgePan(enabled: boolean): void
   /** 场景点选一格；同一格再点收起 */
   select(coord: TileCoord | null): void
+  /** 派工：挑一个闲人去采这一格；矿点 / 有工人的格 / 没闲人当没点 */
+  dispatch(coord: TileCoord): void
+  /** 召回这个人：格上的进度留着，已入库的点数不回滚 */
+  recall(villagerId: number): void
   /** 镜头平滑挪到这一格中心 */
   centerOn(coord: TileCoord): void
   /** 回到默认视角 */
@@ -156,6 +195,13 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let selected: TileCoord | null = null
   /** 镇上库存：世界状态，UI 只读，变化随 `state-changed` 走 */
   let stock: ResourceStock = options.stock ?? DEFAULT_STOCK
+  /** 世界：格子表 / 树石 / 鱼 —— 采集会改，结算后换新引用 */
+  let tiles = land.tiles
+  let props = land.props
+  let fish = land.fish
+  /** 村民与任务：派工 / 召回改任务表，结算推进 */
+  const villagers: readonly Villager[] = villagersAt(land.camp, seed)
+  let tasks: readonly GatherTask[] = []
   /** 三个表现开关：场景没起来时先存着，就绪后照现值落到场景 */
   let dayNightOn = true
   let terrainSurfaceOn = true
@@ -174,6 +220,21 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     level: snowLevel,
   })
 
+  const world = (): GatherWorld => ({ tiles, props, fish })
+
+  /** 场景里的小人快照：每人一份现状 */
+  const villagerPoses = (): VillagerPose[] =>
+    villagers.map((villager) => {
+      const task = taskOf(tasks, villager.id)
+      return {
+        id: villager.id,
+        seed: villager.seed,
+        home: villager.home,
+        target: task?.target ?? null,
+        resource: task?.resource ?? null,
+      }
+    })
+
   /** 读数变了才发 `state-changed` */
   const emitState = (force = false): void => {
     const calendar = calendarAt(seconds)
@@ -186,21 +247,53 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
 
   const tileSelectionOf = (coord: TileCoord): TileSelection | null => {
     if (!inTier(tier, coord.col, coord.row)) return null
-    const info = land.tiles.get(coord)
+    const info = tiles.get(coord)
     if (info === undefined || !info.inside) return null
+    const task = taskAt(tasks, coord)
+    const resource = task?.resource ?? gatherResourceAt(world(), coord)
     return {
       coord,
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
       frozen: isFrozenTile(info.terrain, calendarAt(seconds).season),
-      resources: tileResourcesOf(land.props, land.fish, coord),
+      resources: tileResourcesOf(props, fish, coord),
+      ...(resource === null || resource === undefined
+        ? {}
+        : {
+            work: {
+              resource,
+              worker:
+                task?.villagerId === undefined || task.villagerId === null
+                  ? null
+                  : {
+                      id: task.villagerId,
+                      name: villagers.find((villager) => villager.id === task.villagerId)?.name ?? '',
+                    },
+            },
+          }),
     }
+  }
+
+  /** 采集结算：世界秒推完、表现派生之前插这一段 */
+  const settle = (): void => {
+    if (tasks.length === 0) return
+    const beforeProps = props
+    const beforeTasks = tasks
+    const settled = settleGather(tasks, world(), seconds)
+    tasks = settled.tasks
+    tiles = settled.world.tiles
+    props = settled.world.props
+    fish = settled.world.fish
+    stock = addStock(stock, settled.stock)
+    if (props !== beforeProps) scene?.setProps(props)
+    if (tasks.length !== beforeTasks.length) scene?.setVillagers(villagerPoses())
   }
 
   const step = (realSeconds: number): void => {
     const from = seconds
     seconds = advanceGameSeconds(seconds, realSeconds, speed)
     if (seconds === from) return
+    settle()
     // 雪量按游戏整点步进：跨了几个整点就补几步
     const hour = Math.floor(seconds / 3600)
     for (let h = snowHour + 1; h <= hour; h++) {
@@ -234,6 +327,15 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         speed,
         snow: snowStamp(),
         stock,
+        villagers: villagers.map((villager) => {
+          const task = taskOf(tasks, villager.id)
+          return {
+            id: villager.id,
+            name: villager.name,
+            target: task?.target ?? null,
+            resource: task?.resource ?? null,
+          }
+        }),
         tier,
         zoom,
         camera: cameraMode,
@@ -274,6 +376,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
           scene.setTime(seconds)
           scene.setSeason(calendarAt(seconds).season)
           scene.setSheepPens(land.pens)
+          scene.setVillagers(villagerPoses())
           scene.setWeather(weather)
           scene.setDayNight(dayNightOn)
           scene.setTerrainSurface(terrainSurfaceOn)
@@ -346,6 +449,20 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         coord === null || sameCoord(selected, coord) ? null : tileSelectionOf(coord)
       selected = picked?.coord ?? null
       scene?.setSelected(selected)
+      emitState(true)
+    },
+    dispatch(coord: TileCoord): void {
+      const next = dispatchGather(villagers, tasks, world(), coord, seconds)
+      if (next === null) return
+      tasks = next
+      scene?.setVillagers(villagerPoses())
+      emitState(true)
+    },
+    recall(villagerId: number): void {
+      const next = recallGather(tasks, villagerId)
+      if (next === tasks) return
+      tasks = next
+      scene?.setVillagers(villagerPoses())
       emitState(true)
     },
     centerOn(coord: TileCoord): void {

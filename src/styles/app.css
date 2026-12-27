@@ -254,6 +254,34 @@ button {
   gap: 6px;
 }
 
+/* 村民 card：短名 + 状态，一人一行 */
+.home_villagercard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+}
+
+.home_villagercard-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 20px;
+}
+
+.home_villagercard-name {
+  min-width: 4ch;
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home_villagercard-status {
+  color: #8a8a8a;
+}
+
 .home_hub-value {
   min-width: 3ch;
   color: #3f3f46;
@@ -594,6 +622,22 @@ button {
 
 .home_tile-cta:active {
   background: #dedee1;
+}
+
+.home_tile-cta:disabled {
+  color: #b4b4bb;
+  cursor: default;
+}
+
+.home_tile-cta:disabled:hover {
+  background: #f4f4f5;
+}
+
+/* 派工 / 召回：跟在资源名后面，不整宽 */
+.home_tile-cta-inline {
+  width: auto;
+  margin-top: 0;
+  padding: 4px 12px;
 }
 
 /* 场景没起来时的兜底文案，盖在空白页面上 */

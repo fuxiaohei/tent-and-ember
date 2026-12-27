@@ -6,8 +6,9 @@ import {
   SNOW_MAX,
 } from '@src/game/core/balance'
 import { decodeLocalKey } from '@src/game/core/hex/coords'
-import { MAX_FRAME, inTier, ringCells } from '@src/game/core/hex/expand'
+import { MAX_FRAME, inTier, ringCells, tierCells } from '@src/game/core/hex/expand'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
+import { isForestElement, isStoneElement } from '@src/game/core/hex/tiles'
 import { kindsTable, resourceStockOf } from '@src/game/core/resources'
 import { createLiteDriver, type LiteEvent } from '@src/game/driver'
 
@@ -19,6 +20,20 @@ function landCellOf(tier: number, seed: number) {
     if (land.grid.inside.has(key)) return coord
   }
   throw new Error(`ring ${tier} has no land cell`)
+}
+
+/** 起始窗里第一格带树林 / 石堆的地 */
+function elementCellOf(seed: number, element: 'forest' | 'stone') {
+  const land = buildGrandLand({ seed })
+  for (const key of tierCells(0)) {
+    const coord = decodeLocalKey(MAX_FRAME, key)
+    const tile = land.tiles.get(coord)
+    if (tile === undefined || !tile.inside) continue
+    const hit =
+      element === 'forest' ? isForestElement(tile.element) : isStoneElement(tile.element)
+    if (hit) return coord
+  }
+  throw new Error(`tier 0 has no ${element} cell`)
 }
 
 /** 一游戏小时折多少现实秒（1×） */
@@ -191,5 +206,47 @@ describe('lite 驱动', () => {
       ground: (view.tile?.resources.wood ?? 0) > 0,
       stockWood: view.stock.wood,
     }).toEqual({ ground: true, stockWood: DEFAULT_STOCK.wood })
+  })
+
+  it('派工入库：有人接单、木头随时间进库存、选中格看到工人', () => {
+    const { driver } = driverOf()
+    const cell = elementCellOf(7, 'forest')
+    driver.dispatch(cell)
+    expect(driver.view().villagers[0]).toMatchObject({ target: cell })
+    const before = driver.view().stock.wood
+    driver.step(3 * REAL_SECONDS_PER_GAME_HOUR)
+    expect(driver.view().stock.wood).toBeGreaterThan(before)
+    driver.select(cell)
+    expect(driver.view().tile?.work?.worker?.name).toBeTruthy()
+  })
+
+  it('夜里变慢：同一格白天 1 游戏小时的入库量是夜里的 6 倍', () => {
+    const { driver } = driverOf()
+    const cell = elementCellOf(7, 'stone')
+    driver.dispatch(cell)
+    const dayStart = driver.view().stock.stone
+    driver.step(REAL_SECONDS_PER_GAME_HOUR)
+    const dayGain = driver.view().stock.stone - dayStart
+    driver.step(13 * REAL_SECONDS_PER_GAME_HOUR)
+    const nightStart = driver.view().stock.stone
+    driver.step(REAL_SECONDS_PER_GAME_HOUR)
+    const nightGain = driver.view().stock.stone - nightStart
+    expect(dayGain).toBeGreaterThan(0)
+    expect(dayGain / nightGain).toBeCloseTo(6, 9)
+  })
+
+  it('暂停不入账；召回放人后不再产、任务的进度留着', () => {
+    const { driver } = driverOf()
+    const cell = elementCellOf(7, 'forest')
+    driver.dispatch(cell)
+    driver.setSpeed(0)
+    const before = driver.view().stock.wood
+    driver.step(10)
+    expect(driver.view().stock.wood).toBe(before)
+    driver.setSpeed(1)
+    driver.recall(driver.view().villagers[0]!.id)
+    expect(driver.view().villagers[0]!.target).toBeNull()
+    driver.step(2 * REAL_SECONDS_PER_GAME_HOUR)
+    expect(driver.view().stock.wood).toBe(before)
   })
 })

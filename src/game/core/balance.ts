@@ -14,7 +14,8 @@
 import type { MapSize } from '@src/game/core/hex/mapSize'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
-import type { ResourceStock } from '@src/game/core/resources'
+import type { GatherResource, ResourceStock } from '@src/game/core/resources'
+import type { WorkHours } from '@src/game/core/gameTime'
 
 // —— 时间：1× 下现实 1 秒 = 游戏 20 分钟 ——
 
@@ -193,6 +194,21 @@ export const DEFAULT_STOCK: ResourceStock = {
   clay: 0,
   iron: 0,
 }
+
+// —— 采集 ——
+
+/** 白天档每点多少游戏秒：树 / 石 / 鱼各一档（首版占位，按实测调） */
+export const GATHER_GAME_SECONDS_WORK: Readonly<Record<GatherResource, number>> = {
+  wood: 10 * 60,
+  stone: 15 * 60,
+  fish: 12 * 60,
+}
+
+/** 工作时段外（清晨 / 黄昏 / 夜晚）慢多少倍 */
+export const GATHER_NIGHT_SLOW = 6
+
+/** 采集的工作时段：白天 07:00–17:00 */
+export const GATHER_HOURS: WorkHours = { start: 7, end: 17 }
 
 // —— 积雪覆盖 ——
 

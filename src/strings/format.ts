@@ -35,13 +35,14 @@ export function triangleValue(value?: number): string {
   return `${scaled(unit.size).toFixed(1)}${unit.suffix}`
 }
 
-/** 计数读数，如 "1,234"；统计未就绪时是 "--" */
+/** 计数读数，如 "1,234"（小数取整，采集的量按整数读）；统计未就绪时是 "--" */
 export const countValue = (value?: number): string =>
-  value === undefined ? '--' : value.toLocaleString('en-US')
+  value === undefined ? '--' : Math.floor(value).toLocaleString('en-US')
 
 /** 时钟读数，如 "11:10"；时与分都补零到两位 */
 export const clockValue = (hours: number, minutes: number): string =>
   `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 
-/** 库存读值，如 "12/100" */
-export const inventoryValue = (stored: number, capacity: number): string => `${stored}/${capacity}`
+/** 库存读值，如 "12/100"（小数取整） */
+export const inventoryValue = (stored: number, capacity: number): string =>
+  `${Math.floor(stored)}/${Math.floor(capacity)}`
