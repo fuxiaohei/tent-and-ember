@@ -73,11 +73,18 @@ export const zhCN = {
   },
 
   /** 资源名：木头 / 石头 / 鱼 */
+  /** 库存卡标题与资源名 */
   resources: {
+    title: '库存',
     name: {
       wood: '木头',
       stone: '石头',
       fish: '鱼',
+      plank: '木板',
+      cloth: '布',
+      coin: '金币',
+      clay: '黏土',
+      iron: '铁',
     },
   },
 
@@ -107,7 +114,8 @@ export const zhCN = {
       clay: '黏土矿',
       'iron-ore': '铁矿',
     },
-    resources: '资源',
+    /** 资源行的键名：地上未采的读数（镇上存量在库存卡） */
+    resources: '地上',
     resourceItem: (name: string, value: string) => `${name} ${value}`,
     inventoryValue,
     center: '镜头挪过来',

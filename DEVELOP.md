@@ -22,15 +22,15 @@ src/
 ├── styles/app.css           Page background, fonts, canvas, hub cards and toolbar
 ├── strings/                 English and Chinese dictionaries, number formatting, language storage
 ├── ui/                      Icons, weather / resource icons, language select, dropdowns and option tables
-├── pages/home/              Hub shell: HomeView + HUD cards (TimeCard / TileInfoCard / FpsCard),
+├── pages/home/              Hub shell: HomeView + HUD cards (TimeCard / ResourceCard / TileInfoCard / FpsCard),
 │                            HomeToolbar (view / time) and SettingsPanel (settings / expand / season / weather) + homePrefs
 └── game/
-    ├── core/                Rules and values: balance / time / seasons and weather / snow;
+    ├── core/                Rules and values: balance / resources / time / seasons and weather / snow;
     │                        core/hex/ is the hex map (shape / terrain / trees / rocks / fish / deposits / tiles)
     │                        core/hex/grandLand.ts composes the whole 2×2 map by region; core/hex/expand.ts is the three-tier reveal
     ├── models/              Geometry and placement (data only): kit / terrain / nature / villager
     ├── render/              Materials, scene layers and presentation parameters
-    └── driver.ts            Driver layer: land + scene + presentation clock (the UI's only interface)
+    └── driver.ts            Driver layer: land + scene + world clock (the UI's only interface)
 
 public/                      favicon, fonts and brand assets
 test/                        Mirrors src layers; cross-layer guards at the root
@@ -42,7 +42,7 @@ docs/screenshots/            README screenshots
 
 - **Dependency direction**: `core` does not depend on three / DOM / models / render; `models` depends only on core; `render` depends on models; `driver` depends on render; `pages` gets scene types only through driver. `test/layers.test.ts` guards this.
 - **State flow**: the driver owns the map, the scene and the presentation clock. The UI reads `view()` and writes intents into driver methods; it never touches the scene or the map data. State changes arrive as `state-changed` events.
-- **Values live only in `core/balance.ts`**: tuning values for time, map, tree/rock density, fish and snow live here; algorithm thresholds, presentation durations, colors and geometry stay in their own modules. Units belong in names (`*GameSeconds` / `*Seconds`). Do not turn `balance.ts` into a directory.
+- **Values live only in `core/balance.ts`**: tuning values for time, map, tree/rock density, fish, snow and starting stock live here; algorithm thresholds, presentation durations, colors and geometry stay in their own modules. Units belong in names (`*GameSeconds` / `*Seconds`). Do not turn `balance.ts` into a directory.
 - **UI copy lives only in `strings/`**: `en.ts` defines the type and `zh-CN.ts` mirrors every key; components only `import { strings }` and never hard-code copy. Do not read copy at module top level; read it inside JSX.
 - **Presentation does not enter the world**: seasons, weather, day/night and snow are presentation; the driver keeps only game seconds.
 - **Page background**: `#EAEAEA` is defined only in `app.css`; the canvas clears transparently. Desktop first, `body { min-width: 800px }`.
@@ -53,6 +53,7 @@ docs/screenshots/            README screenshots
 | Want to change | Start here |
 |---|---|
 | Map shape, terrain, trees / rocks / fish | `core/balance.ts`, `core/hex/` (map size presets in `core/hex/mapSize.ts`), `render/terrainPalette.ts` |
+| 库存（资源种类 / 开局值 / 调试预览） | `core/resources.ts`, `core/balance.ts`（`DEFAULT_STOCK`）, `game/driver.ts` |
 | The whole map's per-region composition and the reveal tiers | `core/hex/grandLand.ts`, `core/hex/expand.ts` |
 | Time, seasons, day/night, weather, snow | `core/gameTime.ts`, `core/season.ts`, `core/dayPhase.ts`, `core/weather.ts`, `core/snowCover.ts`, `render/dayTint.ts`, `driver.ts` |
 | Camera, picking, selection | `render/cameraRig.ts`, `render/scenePointer.ts`, `render/sceneSelection.ts` |

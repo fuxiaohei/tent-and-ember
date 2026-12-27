@@ -14,8 +14,10 @@ import {
   type LiteView,
 } from '@src/game/driver'
 import { strings } from '@src/strings'
+import { resourceStockOf } from '@src/game/core/resources'
 import { FpsCard } from '@src/pages/home/FpsCard'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
+import { ResourceCard } from '@src/pages/home/ResourceCard'
 import { SettingsPanel } from '@src/pages/home/SettingsPanel'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeCard } from '@src/pages/home/TimeCard'
@@ -54,7 +56,11 @@ export function HomeView() {
     setView(driver.view())
   }
 
-  const driver = createLiteDriver({ onEvent: handleEvent })
+  const driver = createLiteDriver({
+    onEvent: handleEvent,
+    // `?stock=` 调试预览：非负整数把库存全设成它，非法输入回落开局值
+    stock: resourceStockOf(new URLSearchParams(window.location.search).get('stock')),
+  })
   /** 这一帧的现状：时刻 / 日历 / 天气 / 镜头 / 开关 / 选中格 */
   const [view, setView] = createSignal<LiteView>(driver.view())
   applyToggles()
@@ -149,7 +155,7 @@ export function HomeView() {
           weather={view().weather}
           onPickWeather={pickWeather}
         />
-        {/* 顶部居中 HUD 卡片区：时间卡 + 可选的统计卡 */}
+        {/* 顶部居中 HUD 卡片区：时间卡 + 库存卡 + 可选的统计卡 */}
         <div class="home_hub">
           <TimeCard
             name={view().name}
@@ -157,6 +163,7 @@ export function HomeView() {
             calendar={view().calendar}
             weather={view().weather}
           />
+          <ResourceCard stock={view().stock} />
           <Show when={showFps()}>
             <FpsCard stats={view().stats} />
           </Show>

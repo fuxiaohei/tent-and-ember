@@ -14,6 +14,7 @@
 import type { MapSize } from '@src/game/core/hex/mapSize'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
+import type { ResourceStock } from '@src/game/core/resources'
 
 // —— 时间：1× 下现实 1 秒 = 游戏 20 分钟 ——
 
@@ -179,6 +180,18 @@ export const IRON_ORE_PER_DEPOSIT: readonly [number, number] = [240, 320]
 export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
   lake: [60, 120],
   deeplake: [120, 180],
+}
+
+/** 开局库存：够活过头两天，够不起任何建造 */
+export const DEFAULT_STOCK: ResourceStock = {
+  wood: 65,
+  stone: 0,
+  fish: 120,
+  plank: 0,
+  cloth: 0,
+  coin: 0,
+  clay: 0,
+  iron: 0,
 }
 
 // —— 积雪覆盖 ——

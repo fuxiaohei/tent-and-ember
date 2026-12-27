@@ -114,12 +114,18 @@ export const en = {
     speed: (value: number) => `Speed ${speedValue(value)}`,
   },
 
-  /** 资源名：木头 / 石头 / 鱼 */
+  /** 库存卡标题与资源名 */
   resources: {
+    title: 'Stock',
     name: {
       wood: 'Wood',
       stone: 'Stone',
       fish: 'Fish',
+      plank: 'Plank',
+      cloth: 'Cloth',
+      coin: 'Coin',
+      clay: 'Clay',
+      iron: 'Iron',
     },
   },
 
@@ -153,8 +159,8 @@ export const en = {
       clay: 'Clay',
       'iron-ore': 'Iron ore',
     } satisfies Record<GroundElement, string>,
-    /** 资源行的键名 */
-    resources: 'Resources',
+    /** 资源行的键名：地上未采的读数（镇上存量在库存卡） */
+    resources: 'Ground',
     /** 一项资源的 tooltip / 读屏名，如 "Wood 210" */
     resourceItem: (name: string, value: string) => `${name} ${value}`,
     /** 库存读值，如 "12/100" */

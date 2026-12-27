@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   DAY_GAME_SECONDS,
+  DEFAULT_STOCK,
   GAME_SECONDS_PER_REAL_SECOND,
   SNOW_MAX,
 } from '@src/game/core/balance'
 import { decodeLocalKey } from '@src/game/core/hex/coords'
-import { MAX_FRAME, ringCells } from '@src/game/core/hex/expand'
+import { MAX_FRAME, inTier, ringCells } from '@src/game/core/hex/expand'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
+import { kindsTable, resourceStockOf } from '@src/game/core/resources'
 import { createLiteDriver, type LiteEvent } from '@src/game/driver'
 
 /** 某一环里第一个在岛上的格 */
@@ -158,5 +160,36 @@ describe('lite 驱动', () => {
       day: view.calendar.day,
       hour: view.clock.hours,
     }).toEqual({ season: 'spring', day: 1, hour: 8 })
+  })
+
+  it('库存是世界状态：开局等于开局值、stock 选项覆盖；推进、切季、切天气都不改它', () => {
+    const { driver } = driverOf()
+    const stocked = createLiteDriver({ seed: 7, stock: resourceStockOf('300') })
+    const start = driver.view().stock
+    driver.setSpeed(2)
+    driver.step(5)
+    driver.setSeason('winter')
+    driver.setWeather('rain')
+    expect({
+      start,
+      override: stocked.view().stock,
+      steady: driver.view().stock === start,
+    }).toEqual({
+      start: DEFAULT_STOCK,
+      override: kindsTable(() => 300),
+      steady: true,
+    })
+  })
+
+  it('两层口径：选中带树的格，地上读数有木头、镇上库存木头不动', () => {
+    const { driver } = driverOf()
+    const land = buildGrandLand({ seed: 7 })
+    const tree = land.props.trees.find((each) => inTier(0, each.col, each.row))!
+    driver.select({ col: tree.col, row: tree.row })
+    const view = driver.view()
+    expect({
+      ground: (view.tile?.resources.wood ?? 0) > 0,
+      stockWood: view.stock.wood,
+    }).toEqual({ ground: true, stockWood: DEFAULT_STOCK.wood })
   })
 })

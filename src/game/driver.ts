@@ -1,10 +1,11 @@
 /**
- * lite 驱动层：开局那块地 + 场景 + 表现时钟。页面只跟它说话，不碰场景。
+ * lite 驱动层：开局那块地 + 场景 + 世界时钟。页面只跟它说话，不碰场景与世界状态。
  *
- * 时刻 / 季节 / 天气 / 雪量都是表现：世界里还没有规则，游戏秒只用来推日夜与换季。
+ * 游戏秒是世界时间；季节 / 天气 / 雪量是表现，都从游戏秒派生。
  */
 import {
   DEFAULT_MAP_SEED,
+  DEFAULT_STOCK,
   DEFAULT_TERRAIN,
   START_GAME_SECONDS,
   type TerrainKind,
@@ -29,6 +30,7 @@ import {
 } from '@src/game/core/gameTime'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import { stepSnowLevel, type SnowCoverStamp } from '@src/game/core/snowCover'
+import type { ResourceStock } from '@src/game/core/resources'
 import {
   createHexGridScene,
   type CameraMode,
@@ -53,7 +55,7 @@ export interface TileSelection {
   readonly resources: TileResources
 }
 
-/** 页面读得到的一份现状：时刻 / 日历 / 天气 / 雪量 / 镜头 / 开关 / 选中格 */
+/** 页面读得到的一份现状：时刻 / 日历 / 天气 / 雪量 / 库存 / 镜头 / 开关 / 选中格 */
 export interface LiteView {
   readonly name: string
   readonly seconds: number
@@ -62,6 +64,8 @@ export interface LiteView {
   readonly weather: Weather
   readonly speed: GameSpeed
   readonly snow: SnowCoverStamp
+  /** 镇上库存 */
+  readonly stock: ResourceStock
   /** 当前扩大档位：0 = 起始窗，`MAX_TIER` = 整图 */
   readonly tier: number
   readonly zoom: number
@@ -80,12 +84,14 @@ export interface LiteView {
 export type LiteEvent =
   | { readonly type: 'scene-ready' }
   | { readonly type: 'scene-failed'; readonly message: string }
-  /** 时刻 / 日历 / 天气 / 雪量 / 镜头 / 开关 / 选中格变了：重读 `view()` */
+  /** 时刻 / 日历 / 天气 / 雪量 / 镜头 / 开关 / 选中格 / 库存变了：重读 `view()` */
   | { readonly type: 'state-changed' }
 
 export interface LiteDriverOptions {
   readonly seed?: number
   readonly terrain?: TerrainKind
+  /** 开局库存：缺省 `DEFAULT_STOCK` */
+  readonly stock?: ResourceStock
   onEvent?: (event: LiteEvent) => void
 }
 
@@ -148,6 +154,8 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let cameraMode: CameraMode = 'pan'
   let stats: SceneStats | null = null
   let selected: TileCoord | null = null
+  /** 镇上库存：世界状态，UI 只读，变化随 `state-changed` 走 */
+  let stock: ResourceStock = options.stock ?? DEFAULT_STOCK
   /** 三个表现开关：场景没起来时先存着，就绪后照现值落到场景 */
   let dayNightOn = true
   let terrainSurfaceOn = true
@@ -170,7 +178,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   const emitState = (force = false): void => {
     const calendar = calendarAt(seconds)
     const clock = clockAt(seconds)
-    const key = `${calendar.season}:${calendar.day}:${calendar.year}:${clock.hours}:${clock.minutes}:${weather}:${snowLevel}`
+    const key = `${calendar.season}:${calendar.day}:${calendar.year}:${clock.hours}:${clock.minutes}:${weather}:${snowLevel}:${Object.values(stock).join('/')}`
     if (!force && key === stateKey) return
     stateKey = key
     emit({ type: 'state-changed' })
@@ -225,6 +233,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
         weather,
         speed,
         snow: snowStamp(),
+        stock,
         tier,
         zoom,
         camera: cameraMode,
