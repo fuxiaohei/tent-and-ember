@@ -31,6 +31,15 @@ describe('营地火堆的发光几何', () => {
     expect(Array.from(bases.array as Float32Array).every((value) => value === 0)).toBe(true)
   })
 
+  it('门洞暖光带顶点色、非空：材质按色乘夜色，缺色整片不亮', () => {
+    const { doorGlow } = buildCampGeometry()
+    const positions = doorGlow.getAttribute('position')
+    const colors = doorGlow.getAttribute('color')
+    expect(positions.count).toBeGreaterThan(0)
+    expect(colors.itemSize).toBe(3)
+    expect(colors.count).toBe(positions.count)
+  })
+
   it('光池是四元组色，透明度沿半径衰减：火心全亮、边缘全透明', () => {
     const { glow } = buildCampGeometry()
     const positions = glow.getAttribute('position')

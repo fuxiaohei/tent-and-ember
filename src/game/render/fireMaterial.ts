@@ -1,7 +1,7 @@
 /**
- * 火的发光材质：火焰 / 地面光池 / 光晕（抄 tiny-town 的 `fireMaterial.ts` 与
+ * 火的发光材质：火焰 / 地面光池 / 门洞暖光 / 光晕（抄 tiny-town 的 `fireMaterial.ts` 与
  * `buildingMount.ts` 的光晕件）。火一直点着，夜里更亮 —— 夜色是一根 `FireNight`
- * uniform（0~1），场景改它一个数，火焰色、光池强度与光晕透明度一起跟。
+ * uniform（0~1），场景改它一个数，火焰色、光池强度、门洞暖光与光晕透明度一起跟。
  *
  * 明灭与渐变都在 shader（TSL）里按时间走，CPU 不逐帧改 transform：
  * 明灭是两个频率叠起来的一段式子（看不出循环），相位按世界位置取。
@@ -61,6 +61,9 @@ export const FIRE_GLOW = {
 
 /** 光池的明灭摆幅：白天大、夜里小 */
 export const FIRE_GLOW_SWING = { day: 0.3, night: 0.2 } as const
+
+/** 门洞暖光：夜里才点，明灭摆幅一点点 */
+export const DOOR_GLOW = { night: 0.52, swing: 0.1 } as const
 
 /** 火苗的摇曳与呼吸：幅度（世界单位 / 比例）与频率（rad/s） */
 export const FLAME_MOTION = {
@@ -158,6 +161,28 @@ export function createPoolMaterial(time: SceneClock, night: FireNight): MeshBasi
   )
   material.colorNode = vertex.xyz
   material.opacityNode = vertex.w.mul(base.add(swing))
+  return material
+}
+
+/**
+ * 门洞暖光：加色、不写深度。白天（夜色 0）不点，夜里跟着明灭。
+ * 光的颜色在顶点色里（`tentGlow` 的暖黄 × 行亮度）。
+ */
+export function createDoorGlowMaterial(
+  time: SceneClock,
+  night: FireNight,
+): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    dithering: true,
+    forceSinglePass: true,
+  })
+  const flicker = fireFlicker(time, firePhase())
+  material.colorNode = attribute('color', 'vec3')
+  material.opacityNode = night.mul(float(DOOR_GLOW.night).add(flicker.mul(DOOR_GLOW.swing)))
   return material
 }
 

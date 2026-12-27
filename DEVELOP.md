@@ -64,7 +64,7 @@ docs/screenshots/            README screenshots
 | 羊圈与羊群（选址 / 围栏 / 羊的造型与走位） | `core/hex/sheepPen.ts`, `core/hex/grandLand.ts`, `models/nature/sheepPenModel.ts`, `models/villager/sheepModel.ts`, `render/sceneSheepPen.ts`, `render/sheepHerd.ts` |
 | 村民与派工采集（人 / 任务 / 工种循环 / 自动选格 / 随身搬运） | `core/villagers.ts`, `core/gather.ts`, `core/work.ts`, `game/driver.ts`, `pages/home/VillagerCard.tsx`, `pages/home/VillagerModal.tsx` |
 | 村民素材与动作（造型 / 行头 / 工具 / 关节动作 / 走位） | `models/villager/`（villagerModel / Style / Recipe / Tool）, `render/villagerMount.ts`, `render/villagerWalker.ts`, `render/sceneVillagers.ts` |
-| 营地住处（帐篷 / 木栏 / 篝火摆件、火苗 / 光池 / 光晕、门口 / 作息 / 闲逛） | `models/nature/campModel.ts`, `models/parts/tent*.ts`, `models/parts/fire.ts`, `render/fireMaterial.ts`, `core/villagers.ts`（`villagersOutAt` / `homeSpots`）, `game/driver.ts` |
+| 营地住处（帐篷 / 木栏 / 篝火摆件、火苗 / 光池 / 门窗暖光 / 光晕、门口 / 作息 / 闲逛） | `models/nature/campModel.ts`, `models/parts/tent*.ts`, `models/parts/fire.ts`, `render/fireMaterial.ts`, `core/villagers.ts`（`villagersOutAt` / `homeSpots`）, `game/driver.ts` |
 | 地图外的云海（边界云雾遮挡） | `render/sceneClouds.ts`（摆位 / 密度 / 尺寸分档）、`models/nature/cloudModel.ts`（云团几何） |
 | UI, copy, icons | `pages/home/`, `strings/`, `ui/` |
 

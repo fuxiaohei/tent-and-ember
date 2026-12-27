@@ -26,6 +26,7 @@ import {
 } from '@src/game/core/villagers'
 import { buildCampGeometry, campDoorSpot, CAMP_FIRE } from '@src/game/models/nature/campModel'
 import {
+  createDoorGlowMaterial,
   createFireHaloMaterial,
   createFireNight,
   createFlameMaterial,
@@ -111,10 +112,11 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   }
   const bodyMaterial = createVillagerBodyMaterial(sceneTint)
   const shadowMaterial = createSheepShadowMaterial()
-  /** 火堆的发光件：火苗 / 光池 / 内外两圈光晕，夜色一根 uniform 一起跟 */
+  /** 火堆的发光件：火苗 / 光池 / 门洞暖光 / 内外两圈光晕，夜色一根 uniform 一起跟 */
   const fireNight = createFireNight()
   const flameMaterial = createFlameMaterial(sceneTime, fireNight)
   const poolMaterial = createPoolMaterial(sceneTime, fireNight)
+  const doorGlowMaterial = createDoorGlowMaterial(sceneTime, fireNight)
   const haloMaterial = createFireHaloMaterial()
   const haloOuterMaterial = createFireHaloMaterial(HALO_OUTER.dim)
 
@@ -136,6 +138,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     flame.position.set(center.x + CAMP_FIRE.x, CAMP_FIRE.baseY, center.z + CAMP_FIRE.z)
     const glow = new Mesh(track(figure.glow), poolMaterial)
     glow.position.set(center.x, 0, center.z)
+    // 门洞与窗里的暖光：几何按营地局部坐标烘好，跟本体同位
+    const doorGlow = new Mesh(track(figure.doorGlow), doorGlowMaterial)
+    doorGlow.position.set(center.x, 0, center.z)
     // 光晕两圈贴片（假 bloom）：跟火苗同位，内层亮、外层大而淡
     const halo = new Sprite(haloMaterial)
     halo.position.set(center.x + CAMP_FIRE.x, CAMP_FIRE.baseY + HALO_LIFT, center.z + CAMP_FIRE.z)
@@ -143,7 +148,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const haloOuter = new Sprite(haloOuterMaterial)
     haloOuter.position.copy(halo.position)
     haloOuter.scale.setScalar(FIRE_HALO_SIZE * HALO_OUTER.size)
-    root.add(body, shadow, flame, glow, halo, haloOuter)
+    root.add(body, shadow, flame, glow, doorGlow, halo, haloOuter)
     camp = { center, body, shadow }
   }
 
@@ -396,6 +401,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       shadowMaterial.dispose()
       flameMaterial.dispose()
       poolMaterial.dispose()
+      doorGlowMaterial.dispose()
       haloMaterial.map?.dispose()
       haloMaterial.dispose()
       haloOuterMaterial.map?.dispose()
