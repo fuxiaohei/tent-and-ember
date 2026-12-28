@@ -113,7 +113,7 @@ export interface HexGridScene {
   setVillagers(list: readonly VillagerPose[]): void
   /** 同步建筑：成形的按格摆件 */
   setBuildings(list: readonly BuildingPose[]): void
-  /** 采集范围圈：选中锚点画 8 格虚线外沿；`null` 收起 */
+  /** 采集范围圈：选中锚点画范围虚线外沿；`null` 收起 */
   setCoverage(center: TileCoord | null): void
   /** 同步积雪上下文：雪量变了逐件重上色（直切，布局与 draw call 不变） */
   setSnow(next: SnowCoverStamp): void

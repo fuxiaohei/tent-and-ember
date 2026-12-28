@@ -101,13 +101,13 @@ describe('工种循环', () => {
   })
 
   it('采完一格换次近的格：带着半箱货直接去，不回家', () => {
-    // (2,0) 只有 10 点，采完落次近的 (6,0)
+    // (2,0) 只有 10 点，采完落次近的 (4,0)
     const small = worldOf(
       {
         '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
-        '6,0': { inside: true, terrain: 'forest', element: 'sparse-forest' },
+        '4,0': { inside: true, terrain: 'forest', element: 'sparse-forest' },
       },
-      { trees: [tree(2, 0, 10), tree(6, 0, 20), tree(6, 0, 30)] },
+      { trees: [tree(2, 0, 10), tree(4, 0, 20), tree(4, 0, 30)] },
     )
     const change = setWork(crew, idle, [], small, 0, 'wood', MAX_TIER, bounds)!
     const out = walk(camp, { col: 2, row: 0 }, small)
@@ -122,9 +122,9 @@ describe('工种循环', () => {
         phase: 'commute',
         carry: 10,
         carryResource: 'wood',
-        legLeft: walk({ col: 2, row: 0 }, { col: 6, row: 0 }, small),
+        legLeft: walk({ col: 2, row: 0 }, { col: 4, row: 0 }, small),
       },
-      task: { target: { col: 6, row: 0 }, amount: 50, taken: 0 },
+      task: { target: { col: 4, row: 0 }, amount: 50, taken: 0 },
       stock: 0,
     })
   })
@@ -366,12 +366,12 @@ describe('就近放下', () => {
 describe('派工与换工', () => {
   const infos: Record<string, TileInfo> = {
     '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
+    '3,0': { inside: true, terrain: 'forest', element: 'sparse-forest' },
     '4,0': { inside: true, terrain: 'lake' },
-    '6,0': { inside: true, terrain: 'forest', element: 'sparse-forest' },
   }
   const world = worldOf(
     infos,
-    { trees: [tree(2, 0, 30), tree(2, 0, 40), tree(6, 0, 20), tree(6, 0, 30)] },
+    { trees: [tree(2, 0, 30), tree(2, 0, 40), tree(3, 0, 20), tree(3, 0, 30)] },
     { '4,0': { cap: 80, current: 80 } },
   )
 

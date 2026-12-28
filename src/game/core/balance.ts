@@ -237,7 +237,7 @@ export const SNOW_WORK_RATE = 0.7
 // —— 建造 ——
 
 /** 一格能采到的范围：离工位锚点（营地 / 对应工位建筑）这么远的格才可采 */
-export const GATHER_RANGE_TILES = 8
+export const GATHER_RANGE_TILES = 4
 
 /** 每座居所给几张床（占位 4，按实测调） */
 export const BEDS_PER_HOME = 4

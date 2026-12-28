@@ -64,7 +64,7 @@ function ringEmptyOf(tiles: TileMap, cell: TileCoord): number {
   }).length
 }
 
-/** 营地 8 格内三种资源的齐法：位 0 树、位 1 石、位 2 有鱼的水 */
+/** 营地采集范围内三种资源的齐法：位 0 树、位 1 石、位 2 有鱼的水 */
 function kindsNear(
   tiles: TileMap,
   props: MapProps,
@@ -87,7 +87,7 @@ function kindsNear(
 }
 
 /**
- * 营地选址：起始窗里的空地格，**8 格内树 / 石 / 鱼三种齐的优先**（派工开得了张），
+ * 营地选址：起始窗里的空地格，**采集范围内树 / 石 / 鱼三种齐的优先**（派工开得了张），
  * 其次环上空地最多的，同数按离窗心近、row、col。
  */
 function campTileOf(

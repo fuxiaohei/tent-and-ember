@@ -64,12 +64,14 @@ describe('自动选格', () => {
   })
 
   it('离家最近的可采格先选；有主的格跳过、召回留下的空进度格可选', () => {
-    expect(pickWorkTile(world, [], 'fish', camp, MAX_TIER, [camp])).toEqual({ col: 3, row: 0 })
+    // (6,0) 在营地范围外，(6,0) 上的渔场把它纳进来 —— 这条测排序，不测范围
+    const anchors = [camp, { col: 6, row: 0 }]
+    expect(pickWorkTile(world, [], 'fish', camp, MAX_TIER, anchors)).toEqual({ col: 3, row: 0 })
     const busy: readonly GatherTask[] = [
       { villagerId: 0, target: { col: 3, row: 0 }, resource: 'fish', amount: 80, taken: 0 },
     ]
-    expect(pickWorkTile(world, busy, 'fish', camp, MAX_TIER, [camp])).toEqual({ col: 6, row: 0 })
-    expect(pickWorkTile(world, recallGather(busy, 0), 'fish', camp, MAX_TIER, [camp])).toEqual({
+    expect(pickWorkTile(world, busy, 'fish', camp, MAX_TIER, anchors)).toEqual({ col: 6, row: 0 })
+    expect(pickWorkTile(world, recallGather(busy, 0), 'fish', camp, MAX_TIER, anchors)).toEqual({
       col: 3,
       row: 0,
     })
@@ -122,7 +124,7 @@ describe('自动选格', () => {
   })
 
   it('被地形围住的近格不选：可达的远格顶上', () => {
-    // (2,0) 是湖但被林子围死；(6,0) 是湖，岸边走得到
+    // (2,0) 是湖但被林子围死；(4,0) 是湖，岸边走得到
     const walled = worldOf(
       {
         '1,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
@@ -131,17 +133,17 @@ describe('自动选格', () => {
         '1,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
         '2,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
         '3,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
-        '6,0': { inside: true, terrain: 'lake' },
+        '4,0': { inside: true, terrain: 'lake' },
       },
       {},
-      { '2,0': { cap: 80, current: 80 }, '6,0': { cap: 80, current: 80 } },
+      { '2,0': { cap: 80, current: 80 }, '4,0': { cap: 80, current: 80 } },
     )
-    expect(pickWorkTile(walled, [], 'fish', camp, MAX_TIER, [camp])).toEqual({ col: 6, row: 0 })
+    expect(pickWorkTile(walled, [], 'fish', camp, MAX_TIER, [camp])).toEqual({ col: 4, row: 0 })
   })
 })
 
-describe('采集范围 8 格', () => {
-  /** home (0,0)：近木 2 格、远木 12 格、远鱼 (10,2) —— 8 格内只够得着近的 */
+describe('采集范围', () => {
+  /** home (0,0)：近木 2 格、远木 12 格、远鱼 (10,2) —— 范围内只够得着近的 */
   const infos: Record<string, TileInfo> = {
     '2,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
     '12,0': { inside: true, terrain: 'forest', element: 'dense-forest' },
@@ -156,7 +158,7 @@ describe('采集范围 8 格', () => {
     { villagerId: 0, target: { col: 2, row: 0 }, resource: 'wood', amount: 30, taken: 0 },
   ]
 
-  it('8 格内才可派；建了工位锚点远处那片才进候选（每种各扩各的）', () => {
+  it('范围内才可派；建了工位锚点远处那片才进候选（每种各扩各的）', () => {
     expect({
       near: pickWorkTile(world, [], 'wood', camp, MAX_TIER, [camp])?.col,
       outOfRange: pickWorkTile(world, taken, 'wood', camp, MAX_TIER, [camp]),

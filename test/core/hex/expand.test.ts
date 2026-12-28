@@ -55,7 +55,7 @@ describe('扩大档位', () => {
 })
 
 describe('大图的资源', () => {
-  it('营地 8 格内树 / 石 / 鱼三种齐：派工开得了张（几个种子都够）', () => {
+  it('营地采集范围内树 / 石 / 鱼三种齐：派工开得了张（几个种子都够）', () => {
     for (const seed of [7, 20261113, 3, 99]) {
       const land = buildGrandLand({ seed })
       const world: GatherWorld = {
