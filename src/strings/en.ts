@@ -221,6 +221,8 @@ export const en = {
   tile: {
     /** 建造按钮 / 建筑行 */
     build: 'Build',
+    range: 'Gather range',
+    rangeTiles: (n: number) => `${n} tiles`,
     built: 'Built',
     buildFailed: 'Cannot build here: the tile is taken or materials are short',
     progress: (percent: number) => `${percent}%`,

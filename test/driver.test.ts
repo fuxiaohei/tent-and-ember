@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DAY_GAME_SECONDS,
   DEFAULT_STOCK,
+  GATHER_RANGE_TILES,
   GAME_SECONDS_PER_REAL_SECOND,
   SNOW_MAX,
   VILLAGER_CARRY_POINTS,
@@ -338,6 +339,31 @@ describe('lite 驱动', () => {
     }).toEqual({ villagers: 8, housing: 8 })
     // 还选着那格：卡上读到成形
     expect(driver.view().tile?.building).toMatchObject({ kind: 'home', done: true })
+  })
+
+  it('选中锚点露范围读数：营地三种都算、工位只算自己那一种，在建不算', () => {
+    const driver = createLiteDriver({ seed: 7, stock: resourceStockOf('400') })
+    driver.select(buildGrandLand({ seed: 7 }).camp)
+    expect(driver.view().tile?.range).toEqual({
+      kinds: ['wood', 'stone', 'fish'],
+      tiles: GATHER_RANGE_TILES,
+    })
+    // 空地盖伐木场：在建没范围，成形只算木
+    let spot: { col: number; row: number } | null = null
+    for (let row = 0; row < 30 && spot === null; row++) {
+      for (let col = 0; col < 24; col++) {
+        driver.select({ col, row })
+        if (driver.view().tile?.buildable) {
+          spot = { col, row }
+          break
+        }
+      }
+    }
+    expect(spot).not.toBeNull()
+    expect(driver.build(spot!, 'wood-camp')).toBe(true)
+    expect(driver.view().tile?.range).toBeUndefined()
+    driver.step(1.5 * REAL_SECONDS_PER_GAME_HOUR)
+    expect(driver.view().tile?.range).toEqual({ kinds: ['wood'], tiles: GATHER_RANGE_TILES })
   })
 
   it('目标齐了升营亮：点击开窗一圈、进 II 纪，再点不成', () => {

@@ -179,6 +179,8 @@ export const zhCN = {
   tile: {
     /** 建造按钮 / 建筑行 */
     build: '建造',
+    range: '采集范围',
+    rangeTiles: (n: number) => `${n} 格`,
     built: '已建成',
     buildFailed: '盖不了：格被占着，或者料不够',
     progress: (percent: number) => `${percent}%`,

@@ -6,6 +6,7 @@
 import {
   BEDS_PER_HOME,
   DEFAULT_MAP_SEED,
+  GATHER_RANGE_TILES,
   DEFAULT_STOCK,
   DEFAULT_TERRAIN,
   GOAL_CREW,
@@ -47,7 +48,13 @@ import {
 } from '@src/game/core/gameTime'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import { stepSnowLevel, type SnowCoverStamp } from '@src/game/core/snowCover'
-import { addStock, EMPTY_RESOURCES, type GatherResource, type ResourceStock } from '@src/game/core/resources'
+import {
+  addStock,
+  BASIC_RESOURCE_KINDS,
+  EMPTY_RESOURCES,
+  type GatherResource,
+  type ResourceStock,
+} from '@src/game/core/resources'
 import {
   gatherResourceAt,
   type GatherWorld,
@@ -89,6 +96,12 @@ export { BUILDING_KINDS, buildCostOf, type BuildingKind } from '@src/game/core/c
 /** 纪元 I 收口目标的四条 */
 export type GoalId = 'wood' | 'stone' | 'needs' | 'crew'
 
+/** 一格上的采集范围读数：锚点扩哪几种、半径几格 */
+export interface TileGatherRange {
+  readonly kinds: readonly GatherResource[]
+  readonly tiles: number
+}
+
 /** 一格上的建筑读数：施工进度 0~1，满了 = 成形 */
 export interface TileBuildingView {
   readonly kind: BuildingKind
@@ -110,6 +123,8 @@ export interface TileSelection {
   readonly buildable: boolean
   /** 这一格上的建筑（在建 / 成形） */
   readonly building?: TileBuildingView
+  /** 这格是采集锚点（营地 / 成形的工位）：范围读数 */
+  readonly range?: TileGatherRange
 }
 
 /** 一格的派工信息：采什么、谁在这格干活 */
@@ -330,6 +345,15 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     drops: dropPointsOf(land.camp, buildings),
   })
 
+  /** 这格是不是采集锚点：营地三种都算，工位只算自己那一种（在建不算） */
+  const rangeOf = (coord: TileCoord): TileGatherRange | undefined => {
+    const anchors = boundsOf().anchors
+    const kinds = BASIC_RESOURCE_KINDS.filter((kind) =>
+      anchors[kind].some((anchor) => sameCoord(anchor, coord)),
+    )
+    return kinds.length === 0 ? undefined : { kinds, tiles: GATHER_RANGE_TILES }
+  }
+
   /** 纪元 I 收口目标：木石各存够、吃饱烤火、至少 `GOAL_CREW` 人在工 */
   const goalsOf = (): Record<GoalId, boolean> => ({
     wood: stock.wood >= (GOAL_STOCK.wood ?? 0),
@@ -400,6 +424,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
     // 冰面渔场收工：不给派工读数（进度留格，开春再显示）
     const resource = frozen ? null : (task?.resource ?? gatherResourceAt(world(), coord))
     const building = buildingAt(buildings, coord)
+    const range = rangeOf(coord)
     return {
       coord,
       terrain: info.terrain,
@@ -407,6 +432,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       frozen,
       resources: tileResourcesOf(props, fish, coord),
       buildable: canBuild(tiles, buildings, land.camp, coord),
+      ...(range === undefined ? {} : { range }),
       ...(building === undefined
         ? {}
         : {
@@ -676,6 +702,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       if (coord === null) {
         selected = null
         scene?.setSelected(null)
+        scene?.setCoverage(null)
         emitState(true)
         return
       }
@@ -689,6 +716,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       } else if (sameCoord(selected, coord)) {
         selected = null
         scene?.setSelected(null)
+        scene?.setCoverage(null)
         emitState(true)
         return
       }
@@ -696,6 +724,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       const picked = tileSelectionOf(coord)
       selected = picked?.coord ?? null
       scene?.setSelected(selected)
+      scene?.setCoverage(selected !== null && picked?.range !== undefined ? selected : null)
       emitState(true)
     },
     assignWork(villagerId: number, work: GatherResource): boolean {

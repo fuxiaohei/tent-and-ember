@@ -51,6 +51,8 @@ import { createCloudLayer } from '@src/game/render/sceneClouds'
 import { createFogLayer } from '@src/game/render/sceneFog'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 import { createSheepPenLayer, type SheepPenLayer } from '@src/game/render/sceneSheepPen'
+import { GATHER_RANGE_TILES } from '@src/game/core/balance'
+import { coverageCells } from '@src/game/core/hex/coverage'
 import { createBuildingLayer, type BuildingPose } from '@src/game/render/sceneBuildings'
 import { createVillagerLayer, type VillagerPose } from '@src/game/render/sceneVillagers'
 
@@ -111,6 +113,8 @@ export interface HexGridScene {
   setVillagers(list: readonly VillagerPose[]): void
   /** 同步建筑：成形的按格摆件 */
   setBuildings(list: readonly BuildingPose[]): void
+  /** 采集范围圈：选中锚点画 8 格虚线外沿；`null` 收起 */
+  setCoverage(center: TileCoord | null): void
   /** 同步积雪上下文：雪量变了逐件重上色（直切，布局与 draw call 不变） */
   setSnow(next: SnowCoverStamp): void
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
@@ -297,7 +301,7 @@ export async function createHexGridScene(
     if (changed) render()
   }
 
-  const selection = createSelection({ scene, rig, ringGeometry })
+  const selection = createSelection({ scene, rig, ringGeometry, bandWorld })
 
   // —— 村民：营地与工位之间走位，姿态跟场景钟 ——
   const villagerLayer = createVillagerLayer({
@@ -491,6 +495,12 @@ export async function createHexGridScene(
     },
     setBuildings(list: readonly BuildingPose[]): void {
       buildingLayer.setBuildings(list)
+      render()
+    },
+    setCoverage(center: TileCoord | null): void {
+      selection.setCoverage(
+        center === null ? null : coverageCells(center, GATHER_RANGE_TILES, liveTiles),
+      )
       render()
     },
     setSnow(next: SnowCoverStamp): void {

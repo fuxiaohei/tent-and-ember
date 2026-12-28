@@ -145,6 +145,24 @@ export function TileInfoCard(props: TileInfoCardProps) {
           </>
         )}
       </Show>
+      {/* 采集锚点：范围里有哪几种、几格 */}
+      <Show when={props.range}>
+        {(range) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.tile.range}</span>
+            <span class="home_tile-res">
+              <For each={range().kinds}>
+                {(kind) => (
+                  <span class="home_tile-res-item" title={strings.resources.name[kind]}>
+                    <ResourceIcon kind={kind} size={16} />
+                  </span>
+                )}
+              </For>
+              <span class="home_tile-value">{strings.tile.rangeTiles(range().tiles)}</span>
+            </span>
+          </div>
+        )}
+      </Show>
       {/* 空地多一条建造入口：小菜单选建筑，费用可见 */}
       <Show when={props.buildable}>
         <div class="home_tile-build">
