@@ -28,6 +28,7 @@ import {
   withoutLeadingTrees,
   type MapProps,
 } from '@src/game/core/hex/props'
+import type { RoadLink } from '@src/game/core/hex/roads'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import {
   isForestElement,
@@ -55,6 +56,8 @@ export interface GatherWorld {
 export interface WorkBounds {
   readonly anchors: Readonly<Record<GatherResource, readonly TileCoord[]>>
   readonly drops: readonly TileCoord[]
+  /** 路网：走路先走路上，不通再走空地 */
+  readonly roads: readonly RoadLink[]
 }
 
 /** 这一格的鱼现值：没这一格就是 0 */

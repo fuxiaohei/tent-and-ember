@@ -272,6 +272,20 @@ export const GOAL_STOCK: Readonly<Partial<Record<ResourceKind, number>>> = {
 /** 至少这么多人在工 */
 export const GOAL_CREW = 2
 
+// —— 铺路 ——
+
+/** 近道至少省下这么几段才拉（挡住小幅抖动） */
+export const ROAD_SHORTCUT_MIN_SAVED = 3
+
+/** 路网走线绕出这个倍数才算「绕得太远」 */
+export const ROAD_SHORTCUT_RATIO = 1.5
+
+/** 近道的通用长度上限（段） */
+export const ROAD_SHORTCUT_MAX_LENGTH = 10
+
+/** 落地近道不比接驳段铺得远：不超过接驳段的这个倍数 */
+export const ROAD_SHORTCUT_SPUR_RATIO = 2
+
 // —— 积雪覆盖 ——
 
 /** 下雪时每游戏小时的积雪速度（盖雪件数占总数的比例） */

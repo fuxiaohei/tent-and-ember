@@ -13,7 +13,7 @@ import {
   type Scene,
 } from 'three/webgpu'
 import { sameCoord, tileAt, tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { shortestWalk } from '@src/game/core/hex/reach'
+import { routeBetween, type RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { GatherResource } from '@src/game/core/resources'
 import type { WorkPhase } from '@src/game/core/work'
@@ -78,6 +78,8 @@ export interface VillagerLayerDeps {
   readonly tiles: TileMap
   /** 营地那一格：帐篷摆它心上，家在营地的人走帐门 */
   readonly camp: TileCoord
+  /** 路网：走路先走路上，不通再走空地 */
+  readonly roads: () => readonly RoadLink[]
 }
 
 /** 走路速度（世界单位 / 场景秒） */
@@ -105,6 +107,7 @@ interface Route {
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   const { scene, sceneTint, sceneTime, tiles } = deps
   const campTile = deps.camp
+  const roads = deps.roads
   const root = new Group()
   scene.add(root)
 
@@ -211,7 +214,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     goal: TileCoord,
     spot: { x: number; z: number; yaw: number },
   ): void => {
-    const path = shortestWalk(tileAt(walker.x, walker.z), [goal], tiles)
+    const path = routeBetween(tileAt(walker.x, walker.z), goal, roads(), tiles)
     const hops = path.slice(1, -1).map((coord) => {
       const center = tileCenter(coord.col, coord.row)
       return { x: center.x, z: center.z, yaw: 0 }

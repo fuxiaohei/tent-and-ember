@@ -23,8 +23,8 @@ import {
   type GatherWorld,
   type WorkBounds,
 } from '@src/game/core/gather'
-import { hexDistance, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
-import { shortestWalk } from '@src/game/core/hex/reach'
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { routeBetween, routeEdges, type RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import {
   addStock,
@@ -78,23 +78,22 @@ export function idleWorkers(villagers: readonly Villager[]): readonly WorkerStat
   }))
 }
 
-/** 一段路走多久（游戏秒）：按路网步数（绕开林石水）；没路（不该发生）按直线兜底 */
-function travelSeconds(from: TileCoord, to: TileCoord, tiles: TileMap): number {
-  const steps = shortestWalk(from, [to], tiles).length - 1
-  return (steps > 0 ? steps : hexDistance(from, to)) * TRAVEL_GAME_SECONDS_PER_TILE
+/** 一段路走多久（游戏秒）：走路先走路上、不通走空地（`routeBetween`）；没路按直线兜底 */
+function travelSeconds(from: TileCoord, to: TileCoord, roads: readonly RoadLink[], tiles: TileMap): number {
+  return routeEdges(routeBetween(from, to, roads, tiles, false), from, to) * TRAVEL_GAME_SECONDS_PER_TILE
 }
 
-/** 最近的放下点：按路网步数（同距按 row、col） */
+/** 最近的放下点：按走路段数（同距按 row、col） */
 function nearestDrop(
   from: TileCoord,
   drops: readonly TileCoord[],
+  roads: readonly RoadLink[],
   tiles: TileMap,
 ): TileCoord {
   let picked = drops[0] ?? from
   let pickedDist = Infinity
   for (const drop of drops) {
-    const steps = shortestWalk(from, [drop], tiles).length - 1
-    const dist = steps > 0 ? steps : hexDistance(from, drop)
+    const dist = routeEdges(routeBetween(from, drop, roads, tiles, false), from, drop)
     const nearer =
       dist < pickedDist ||
       (dist === pickedDist && (drop.row < picked.row || (drop.row === picked.row && drop.col < picked.col)))
@@ -167,7 +166,7 @@ export function setWork(
   const hauling = worker.phase === 'haul'
   const drop =
     hauling ? worker.legTo : homeFirst && current !== undefined
-      ? nearestDrop(current.target, bounds.drops, world.tiles)
+      ? nearestDrop(current.target, bounds.drops, bounds.roads, world.tiles)
       : null
   const next: WorkerState = {
     ...worker,
@@ -177,7 +176,7 @@ export function setWork(
     legLeft: hauling
       ? worker.legLeft
       : current !== undefined && drop !== null
-        ? travelSeconds(current.target, drop, world.tiles)
+        ? travelSeconds(current.target, drop, bounds.roads, world.tiles)
         : 0,
   }
   return { workers: withWorker(workers, villagerId, next), tasks: nextTasks }
@@ -203,14 +202,14 @@ export function recallWork(
   const free = current === undefined ? tasks : recallGather(tasks, villagerId)
   const homeward = worker.phase === 'commute' && worker.legTo !== null && sameCoord(worker.legTo, villager.home)
   const homing = (worker.phase === 'work' || worker.phase === 'commute') && !homeward
-  const drop = current === undefined ? villager.home : nearestDrop(current.target, bounds.drops, world.tiles)
+  const drop = current === undefined ? villager.home : nearestDrop(current.target, bounds.drops, bounds.roads, world.tiles)
   const next: WorkerState = homing
     ? {
         ...worker,
         work: null,
         phase: 'haul',
         legTo: drop,
-        legLeft: current === undefined ? 0 : travelSeconds(current.target, drop, world.tiles),
+        legLeft: current === undefined ? 0 : travelSeconds(current.target, drop, bounds.roads, world.tiles),
       }
     : { ...worker, work: null }
   return { workers: withWorker(workers, villagerId, next), tasks: free }
@@ -238,12 +237,12 @@ export function stepWork(
 
   /** 送放下点：从这一格带货走最近的放下点 */
   const haulFrom = (w: WorkerState, tile: TileCoord): WorkerState => {
-    const drop = nearestDrop(tile, bounds.drops, nextWorld.tiles)
+    const drop = nearestDrop(tile, bounds.drops, bounds.roads, nextWorld.tiles)
     return {
       ...w,
       phase: 'haul',
       legTo: drop,
-      legLeft: travelSeconds(tile, drop, nextWorld.tiles),
+      legLeft: travelSeconds(tile, drop, bounds.roads, nextWorld.tiles),
     }
   }
 
@@ -317,7 +316,7 @@ export function stepWork(
               ...w,
               phase: 'commute',
               legTo: next,
-              legLeft: travelSeconds(task.target, next, nextWorld.tiles),
+              legLeft: travelSeconds(task.target, next, bounds.roads, nextWorld.tiles),
             }
           }
         } else if (w.carry >= VILLAGER_CARRY_POINTS || t >= end) {
@@ -359,7 +358,7 @@ export function stepWork(
               ...w,
               phase: 'commute',
               legTo: task.target,
-              legLeft: travelSeconds(dropAt, task.target, nextWorld.tiles),
+              legLeft: travelSeconds(dropAt, task.target, bounds.roads, nextWorld.tiles),
             }
             continue
           }
@@ -370,7 +369,7 @@ export function stepWork(
             ...w,
             phase: 'commute',
             legTo: villager.home,
-            legLeft: travelSeconds(dropAt, villager.home, nextWorld.tiles),
+            legLeft: travelSeconds(dropAt, villager.home, bounds.roads, nextWorld.tiles),
           }
           continue
         }
@@ -440,7 +439,7 @@ export function stepWork(
         ...w,
         phase: 'commute',
         legTo: task.target,
-        legLeft: travelSeconds(villager.home, task.target, nextWorld.tiles),
+        legLeft: travelSeconds(villager.home, task.target, bounds.roads, nextWorld.tiles),
       }
     }
     return w

@@ -320,6 +320,7 @@ describe('就近放下', () => {
   const drops = {
     anchors: { wood: [camp], stone: [camp], fish: [camp] },
     drops: [camp, { col: 3, row: 0 }],
+    roads: [],
   }
 
   it('装满送最近的放下点（仓库），账照旧入；工时内放下完接着回格', () => {

@@ -10,7 +10,8 @@ import {
   VILLAGER_MEAL_FISH,
   WINTER_FUEL_MULTIPLIER,
 } from '@src/game/core/balance'
-import { decodeLocalKey } from '@src/game/core/hex/coords'
+import { decodeLocalKey, sameCoord } from '@src/game/core/hex/coords'
+import { linkKey } from '@src/game/core/hex/roads'
 import { MAX_FRAME, inTier, ringCells } from '@src/game/core/hex/expand'
 import { buildGrandLand } from '@src/game/core/hex/grandLand'
 import { kindsTable, resourceStockOf } from '@src/game/core/resources'
@@ -391,5 +392,36 @@ describe('lite 驱动', () => {
       tier: driver.view().tier,
       again: driver.promote(),
     }).toEqual({ era: 2, tier: 1, again: false })
+  })
+
+  it('新建筑落位铺路：接上路网、一路通到营地；再盖一座只加边不删旧路', () => {
+    const driver = createLiteDriver({ seed: 7, stock: resourceStockOf('400') })
+    expect(driver.view().roads).toEqual([])
+    // 起始窗里一头一远端各找一格空地（贴在一起会正好盖在前一段路上）
+    let near: { col: number; row: number } | null = null
+    let far: { col: number; row: number } | null = null
+    for (let row = 0; row < 30; row++) {
+      for (let col = 0; col < 24; col++) {
+        driver.select({ col, row })
+        if (!driver.view().tile?.buildable) continue
+        if (near === null) near = { col, row }
+        far = { col, row }
+      }
+    }
+    expect(near).not.toBeNull()
+    expect(far).not.toBeNull()
+    const camp = buildGrandLand({ seed: 7 }).camp
+    expect(driver.build(near!, 'home')).toBe(true)
+    const first = driver.view().roads
+    // 第一座接营地：路段里有踩在营地那格上的
+    expect(first.length).toBeGreaterThan(0)
+    expect(first.some((link) => sameCoord(link.from, camp) || sameCoord(link.to, camp))).toBe(true)
+    // 第二座：旧路段一段不删，新路段接着铺
+    expect(driver.build(far!, 'warehouse')).toBe(true)
+    const second = driver.view().roads
+    expect(second.length).toBeGreaterThan(first.length)
+    for (const link of first) {
+      expect(second.some((kept) => linkKey(kept) === linkKey(link))).toBe(true)
+    }
   })
 })

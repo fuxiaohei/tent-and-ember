@@ -7,6 +7,8 @@ import {
   BEDS_PER_HOME,
   DEFAULT_MAP_SEED,
   GATHER_RANGE_TILES,
+  ROAD_SHORTCUT_MAX_LENGTH,
+  ROAD_SHORTCUT_SPUR_RATIO,
   DEFAULT_STOCK,
   DEFAULT_TERRAIN,
   GOAL_CREW,
@@ -16,6 +18,7 @@ import {
   type TerrainKind,
 } from '@src/game/core/balance'
 import {
+  accessTileOf,
   canBuild,
   buildingAt,
   dropPointsOf,
@@ -33,6 +36,13 @@ import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  linkKey,
+  roadTo,
+  shortcutOf,
+  withLinks,
+  type RoadLink,
+} from '@src/game/core/hex/roads'
 import { isFrozenSeason, isFrozenTile, type SeasonKind } from '@src/game/core/season'
 import { mapNameOf } from '@src/game/core/mapName'
 import { settleNeeds, workRateOf, type NeedsMiss } from '@src/game/core/needs'
@@ -92,6 +102,7 @@ export { DAYS_PER_SEASON, VILLAGER_CARRY_POINTS } from '@src/game/core/balance'
 export { MAX_TIER } from '@src/game/core/hex/expand'
 export { MIN_ZOOM, MAX_ZOOM } from '@src/game/render/cameraRig'
 export { BUILDING_KINDS, buildCostOf, type BuildingKind } from '@src/game/core/construction'
+export type { RoadLink } from '@src/game/core/hex/roads'
 
 /** 纪元 I 收口目标的四条 */
 export type GoalId = 'wood' | 'stone' | 'needs' | 'crew'
@@ -174,6 +185,8 @@ export interface LiteView {
   readonly villagers: readonly VillagerView[]
   /** 床位 = 人口上限 */
   readonly housing: number
+  /** 路网：建筑之间踩出来的土路 */
+  readonly roads: readonly RoadLink[]
   /** 纪元：1 营地 / 2 集镇 */
   readonly era: number
   /** 纪元 I 收口目标的达成情况 */
@@ -289,6 +302,8 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let workers: readonly WorkerState[] = idleWorkers(villagers)
   /** 建筑：在建与成形一张表，`stepBuildings` 按游戏秒推施工进度 */
   let buildings: readonly Building[] = []
+  /** 路网：建筑落地时接出去的土路段 */
+  let roads: readonly RoadLink[] = []
   /** 纪元：1 营地 / 2 集镇 */
   let era = 1
   /** 每人最近一次吃饭烧柴结算的缺额：吃饱 / 烤火各撑一份采集速率 */
@@ -310,6 +325,17 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   let stateKey = ''
   /** 上次推给场景的成形建筑指纹：变了才推 */
   let buildingKey = ''
+  /** 上次推给场景的路网指纹 */
+  let roadKey = ''
+
+  /** 路网推给场景（泥痕）：路段或院子变了才推 */
+  const syncRoads = (): void => {
+    const yards = [land.camp, ...buildings.map((building) => building.coord)]
+    const key = `${roads.map(linkKey).join('|')}@${yards.map(tileKey).join(',')}`
+    if (key === roadKey) return
+    roadKey = key
+    scene?.setRoads(roads, yards)
+  }
 
   /** 成形的建筑推给场景摆件 */
   const syncBuildings = (): void => {
@@ -339,10 +365,11 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
   const missOf = (villagerId: number): NeedsMiss =>
     needs.find((miss) => miss.villagerId === villagerId) ?? { villagerId, unfed: 0, cold: 0 }
 
-  /** 派工的范围与放下点：工位锚点按建筑现算 */
+  /** 派工的范围与放下点：工位锚点按建筑现算，走路先走路上 */
   const boundsOf = (): WorkBounds => ({
     anchors: workAnchorsOf(land.camp, buildings),
     drops: dropPointsOf(land.camp, buildings),
+    roads,
   })
 
   /** 这格是不是采集锚点：营地三种都算，工位只算自己那一种（在建不算） */
@@ -585,6 +612,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
           }
         }),
         housing: housingOf(buildings),
+        roads,
         era,
         goals: goalsOf(),
         canPromote: era === 1 && Object.values(goalsOf()).every(Boolean),
@@ -631,6 +659,7 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
           scene.setSheepPens(land.pens)
           syncVillagers()
           syncBuildings()
+          syncRoads()
           scene.setWeather(weather)
           scene.setDayNight(dayNightOn)
           scene.setTerrainSurface(terrainSurfaceOn)
@@ -750,9 +779,35 @@ export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
       if (!inTier(tier, coord.col, coord.row)) return false
       const started = startBuilding(tiles, buildings, land.camp, kind, coord, stock)
       if (started === null) return false
+      // 铺路：新建筑从进出格接上最近的路 / 建筑（一样近先接建筑），
+      // 再跟每座已有建筑比一条近道 —— 近道不比接驳段铺得远
+      const access = accessTileOf(coord, kind, tiles)
+      const sites: readonly { coord: TileCoord; kind: BuildingKind | null }[] = [
+        { coord: land.camp, kind: null },
+        ...buildings.map((building) => ({ coord: building.coord, kind: building.kind })),
+      ]
+      const network = { roads, sites: sites.map((site) => site.coord) }
+      const connection = roadTo(access, network, tiles)
+      let laid = withLinks(roads, connection)
+      const maxShortcut = Math.min(
+        ROAD_SHORTCUT_MAX_LENGTH,
+        Math.max(connection.length - 1, 0) * ROAD_SHORTCUT_SPUR_RATIO,
+      )
+      for (const site of sites) {
+        const path = shortcutOf(
+          access,
+          accessTileOf(site.coord, site.kind, tiles),
+          laid,
+          tiles,
+          maxShortcut,
+        )
+        if (path.length > 1) laid = withLinks(laid, path)
+      }
+      roads = laid
       buildings = started.buildings
       stock = started.stock
       syncBuildings()
+      syncRoads()
       emitState(true)
       return true
     },

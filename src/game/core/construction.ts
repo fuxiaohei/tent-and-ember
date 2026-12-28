@@ -11,7 +11,8 @@ import {
   BUILDING_SPECS,
   type BuildingSpec,
 } from '@src/game/core/balance'
-import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { isWalkable } from '@src/game/core/hex/reach'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import {
@@ -127,6 +128,35 @@ export function canBuild(
   if (tile.element !== undefined) return false
   if (sameCoord(camp, coord)) return false
   return buildingAt(buildings, coord) === undefined
+}
+
+/**
+ * 这一座的人从哪一格进出（铺路从这格接出去）：渔场立在水上，用旁边的一格陆地；
+ * 别的建筑与营地就是自己。六邻里先挑能站人的空地（林子 / 石滩站不进去），
+ * 都站不住才退到任意陆地；并列按 row、col，同一张图每次算到同一格。
+ */
+export function accessTileOf(
+  coord: TileCoord,
+  kind: BuildingKind | null,
+  tiles: TileMap,
+): TileCoord {
+  if (kind !== 'fishery') return coord
+  let picked: TileCoord | null = null
+  let pickedOpen = false
+  for (const next of neighbors(coord.col, coord.row)) {
+    const tile = tiles.get(next)
+    if (tile === undefined || !tile.inside || isWaterTerrain(tile.terrain)) continue
+    const open = isWalkable(tile)
+    const better =
+      picked === null ||
+      (open && !pickedOpen) ||
+      (open === pickedOpen &&
+        (next.row < picked.row || (next.row === picked.row && next.col < picked.col)))
+    if (!better) continue
+    picked = next
+    pickedOpen = open
+  }
+  return picked ?? coord
 }
 
 /**

@@ -80,4 +80,5 @@ export function worldOf(
 export const boundsOf = (camp: TileCoord): WorkBounds => ({
   anchors: { wood: [camp], stone: [camp], fish: [camp] },
   drops: [camp],
+  roads: [],
 })

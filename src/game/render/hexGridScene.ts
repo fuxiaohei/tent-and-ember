@@ -5,7 +5,10 @@
 import {
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
   Scene,
   WebGPURenderer,
 } from 'three/webgpu'
@@ -53,6 +56,8 @@ import { createWeatherLayer } from '@src/game/render/sceneWeather'
 import { createSheepPenLayer, type SheepPenLayer } from '@src/game/render/sceneSheepPen'
 import { GATHER_RANGE_TILES } from '@src/game/core/balance'
 import { coverageCells } from '@src/game/core/hex/coverage'
+import type { RoadLink } from '@src/game/core/hex/roads'
+import { buildRoadBatch } from '@src/game/models/nature/roadModel'
 import { createBuildingLayer, type BuildingPose } from '@src/game/render/sceneBuildings'
 import { createVillagerLayer, type VillagerPose } from '@src/game/render/sceneVillagers'
 
@@ -115,6 +120,8 @@ export interface HexGridScene {
   setBuildings(list: readonly BuildingPose[]): void
   /** 采集范围圈：选中锚点画范围虚线外沿；`null` 收起 */
   setCoverage(center: TileCoord | null): void
+  /** 同步路网：路段变了重铺泥痕；`yards` 是有建筑的格（路不铺进院子） */
+  setRoads(links: readonly RoadLink[], yards: readonly TileCoord[]): void
   /** 同步积雪上下文：雪量变了逐件重上色（直切，布局与 draw call 不变） */
   setSnow(next: SnowCoverStamp): void
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
@@ -303,16 +310,26 @@ export async function createHexGridScene(
 
   const selection = createSelection({ scene, rig, ringGeometry, bandWorld })
 
-  // —— 村民：营地与工位之间走位，姿态跟场景钟 ——
+  // —— 村民：营地与工位之间走位，姿态跟场景钟；走路先走路上 ——
   const villagerLayer = createVillagerLayer({
     scene,
     sceneTint,
     sceneTime,
     tiles: liveTiles,
     camp: options.camp,
+    roads: () => shownRoads,
   })
   // —— 建筑：成形的建成件按格摆一份 ——
   const buildingLayer = createBuildingLayer({ scene, sceneTint, sceneTime })
+
+  // —— 土路：路格相邻就撒一串泥痕；路网或院子换了才重铺 ——
+  const roadMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+  const roadMesh = new Mesh(new BufferGeometry(), roadMaterial)
+  roadMesh.visible = false
+  scene.add(roadMesh)
+  let shownRoads: readonly RoadLink[] = []
+  /** 有建筑的格：路修到院子边上就停，不铺进院子里 */
+  let shownYards: readonly TileCoord[] = []
 
   /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
   let shownSeconds = Number.NaN
@@ -503,6 +520,15 @@ export async function createHexGridScene(
       )
       render()
     },
+    setRoads(links: readonly RoadLink[], yards: readonly TileCoord[]): void {
+      if (links === shownRoads && yards === shownYards) return
+      shownRoads = links
+      shownYards = yards
+      roadMesh.geometry.dispose()
+      roadMesh.geometry = buildRoadBatch(shownRoads, shownYards, grid.seed)
+      roadMesh.visible = shownRoads.length > 0
+      render()
+    },
     setSnow(next: SnowCoverStamp): void {
       if (
         next.level === currentSnow.level &&
@@ -605,6 +631,8 @@ export async function createHexGridScene(
       penLayers.clear()
       villagerLayer.dispose()
       buildingLayer.dispose()
+      roadMesh.geometry.dispose()
+      roadMaterial.dispose()
       clouds.dispose()
       fog.dispose()
       weatherLayer.dispose()
